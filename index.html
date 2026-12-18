@@ -7216,7 +7216,7 @@ répertoire</button>
   // changé, ça veut dire qu'une nouvelle version a été publiée : on recharge
   // la page automatiquement pour que le client (et le tableau de bord admin)
   // ne restent jamais coincés sur une vieille copie en cache.
-  const APP_BUILD = "2026-10-22.313";
+  const APP_BUILD = "2026-10-22.314";
   (function setupAutoUpdateCheck() {
     const CHECK_INTERVAL_MS = 5 * 60 * 1000; // 5 minutes
     let checking = false;
@@ -12945,10 +12945,21 @@ répertoire</button>
       chartStatus(at("Impossible de lire le presse-papiers. Touche 📋 puis « Coller » (Paste) quand l'iPad le demande.", "Can't read the clipboard. Tap 📋 then “Paste” when the iPad asks."));
       return;
     }
+    // (18 déc. 2026) le script préfixe « MONREP » : sans ça, Raccourcis transformait le JSON en « dictionnaire »
+    // et « Copy to Clipboard » laissait le presse-papiers vide
+    txt = String(txt || "").replace(/^\s*MONREP\s*/, "");
+    if (!txt.trim()) {
+      chartStatus(at("Le presse-papiers est vide : le raccourci n'a rien copié. Vérifie qu'il contient bien le nouveau script (il commence la réponse par « MONREP »).", "The clipboard is empty: the shortcut copied nothing."));
+      return;
+    }
     let d = null;
     try { d = JSON.parse(txt); } catch (e) { d = null; }
-    if (!d || typeof d.content !== "string" || !d.content.trim()) {
-      chartStatus(at("Le presse-papiers ne contient pas de partition du raccourci. Refais « Ajouter à Mon Répertoire » depuis Safari sur Ultimate Guitar.", "The clipboard has no chart from the shortcut. Run “Ajouter à Mon Répertoire” again from Safari on Ultimate Guitar."));
+    if (!d) {
+      chartStatus(at(`Le presse-papiers ne contient pas de partition du raccourci. Reçu : « ${txt.slice(0, 90)}${txt.length > 90 ? "…" : ""} »`, `The clipboard has no chart from the shortcut. Got: “${txt.slice(0, 90)}”`));
+      return;
+    }
+    if (typeof d.content !== "string" || !d.content.trim()) {
+      chartStatus(at(`Le raccourci a lu la page « ${d.title || d.page || "?"} » mais n'y a pas trouvé les accords (${d.diag || "?"}).`, `The shortcut read the page “${d.title || d.page || "?"}” but found no chords (${d.diag || "?"}).`));
       return;
     }
     try {

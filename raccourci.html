@@ -65,24 +65,29 @@
   // (données « js-store » de la page ; sinon le texte <pre>) et la renvoie en JSON. Le raccourci la
   // copie dans le presse-papiers puis ouvre https://monrepertoire.ca/#chart-paste (bouton 📋 du site).
   // (18 déc. 2026 : une adresse « #chart-import=… » de ~10 000 caractères était refusée par « Open URLs »,
-  // et le script ne peut pas changer lui-même la page de Safari.)
-  const SCRIPT = `var r = { title: "", artist: "", key: "", content: "", url: location.href };
+  // et le script ne peut pas changer lui-même la page de Safari. Le préfixe « MONREP » empêche Raccourcis
+  // de transformer le JSON en « dictionnaire », que « Copy to Clipboard » copiait vide. « diag » dit au
+  // bouton 📋 ce que le script a trouvé sur la page.)
+  const SCRIPT = `var r = { title: "", artist: "", key: "", content: "", page: document.title, diag: "" };
+var st = document.querySelector(".js-store") || document.querySelector("[data-content*=wiki_tab]");
+r.diag += st ? "store " : "nostore ";
 try {
-  var d = JSON.parse(document.querySelector(".js-store").getAttribute("data-content")).store.page.data;
+  var d = JSON.parse(st.getAttribute("data-content")).store.page.data;
   r.title = d.tab.song_name || "";
   r.artist = d.tab.artist_name || "";
   r.key = d.tab.tonality_name || "";
-  r.content = (d.tab_view.wiki_tab || {}).content || "";
-} catch (e) {}
+  r.content = (d.tab_view && d.tab_view.wiki_tab && d.tab_view.wiki_tab.content) || "";
+} catch (e) { r.diag += "err "; }
 if (!r.content) {
   var pre = document.querySelector("pre");
+  r.diag += pre ? "pre " : "nopre ";
   if (pre) r.content = pre.innerText;
   var m = /^(.*?)\\s+(?:CHORDS|TABS?|UKULELE CHORDS)\\b.*?\\bby\\s+(.+?)\\s+@/i.exec(document.title);
   if (m) { r.title = r.title || m[1]; r.artist = r.artist || m[2]; }
   var m2 = /^(.+?)\\s+-\\s+(.+?)\\s+\\((?:Chords|Tabs?|Ukulele)/i.exec(document.title);
   if (m2) { r.artist = r.artist || m2[1]; r.title = r.title || m2[2]; }
 }
-completion(JSON.stringify(r));`;
+completion("MONREP " + JSON.stringify(r));`;
   const ta = document.getElementById("code");
   ta.value = SCRIPT;
   document.getElementById("copy").addEventListener("click", async (e) => {
