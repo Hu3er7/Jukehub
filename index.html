@@ -2888,6 +2888,10 @@ html[data-jb-bg="matrix"] #jb-public :is(#jb-pl-search-input, #jb-chat-input) {
     background: none; color: #e8e8ee; text-align: left; font-size: 15px; cursor: pointer; clip-path: none; font-family: inherit; letter-spacing: 0; text-transform: none;
   }
   #jb-admin .jb-chart-results button small { color: #8a8a96; }
+  #jb-admin .jb-chart-letter {
+    position: sticky; top: 0; z-index: 1; padding: 4px 12px; font-size: 13px; font-weight: 800; letter-spacing: 1px;
+    color: var(--accent, #ffb84d); background: #24242b; border-bottom: 1px solid #3a3a44;
+  }
   #jb-admin .jb-chart-results button.jb-has-chart b { color: #7cff9b; }
   #jb-admin .jb-chart-tools { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
   #jb-admin .jb-chart-tools button {
@@ -7223,7 +7227,7 @@ répertoire</button>
   // changé, ça veut dire qu'une nouvelle version a été publiée : on recharge
   // la page automatiquement pour que le client (et le tableau de bord admin)
   // ne restent jamais coincés sur une vieille copie en cache.
-  const APP_BUILD = "2026-10-22.315";
+  const APP_BUILD = "2026-10-22.316";
   (function setupAutoUpdateCheck() {
     const CHECK_INTERVAL_MS = 5 * 60 * 1000; // 5 minutes
     let checking = false;
@@ -13021,7 +13025,15 @@ répertoire</button>
     // (18 déc. 2026) champ vide = menu déroulant de tout le répertoire en ordre alphabétique (comme la bibliothèque d'OnSong)
     const found = (q ? catalogSongs.filter((s) => matchesSearch(s, q)) : catalogSongs.slice())
       .sort((a, b) => String(a.title || "").localeCompare(String(b.title || ""), "fr", { sensitivity: "base" }));
-    box.innerHTML = found.length ? found.map((s) => `<button type="button" data-chart-open="${escapeHtml(s.id)}" class="${chartCache[s.id] ? "jb-has-chart" : ""}"><b>${escapeHtml(s.title)}</b><small>${escapeHtml(s.artist || "")}${chartCache[s.id] ? " ✓" : ""}</small></button>`).join("")
+    // séparateurs : « # » pour les titres qui commencent par un chiffre (ou un signe), puis une lettre par groupe (À va sous A)
+    const letterOf = (t) => { const c = String(t || "").trim().charAt(0).normalize("NFD").charAt(0).toUpperCase(); return /[A-Z]/.test(c) ? c : "#"; };
+    let lastLetter = null;
+    box.innerHTML = found.length ? found.map((s) => {
+      const L = letterOf(s.title);
+      const head = L !== lastLetter ? `<div class="jb-chart-letter">${L}</div>` : "";
+      lastLetter = L;
+      return head + `<button type="button" data-chart-open="${escapeHtml(s.id)}" class="${chartCache[s.id] ? "jb-has-chart" : ""}"><b>${escapeHtml(s.title)}</b><small>${escapeHtml(s.artist || "")}${chartCache[s.id] ? " ✓" : ""}</small></button>`;
+    }).join("")
       : `<button type="button" disabled>${escapeHtml(at("Aucune chanson", "No song"))}</button>`;
     box.hidden = false;
   }
