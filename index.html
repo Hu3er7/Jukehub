@@ -7212,7 +7212,7 @@ répertoire</button>
   // changé, ça veut dire qu'une nouvelle version a été publiée : on recharge
   // la page automatiquement pour que le client (et le tableau de bord admin)
   // ne restent jamais coincés sur une vieille copie en cache.
-  const APP_BUILD = "2026-10-22.311";
+  const APP_BUILD = "2026-10-22.312";
   (function setupAutoUpdateCheck() {
     const CHECK_INTERVAL_MS = 5 * 60 * 1000; // 5 minutes
     let checking = false;
@@ -10643,6 +10643,24 @@ répertoire</button>
     if (captureQrAccess()) renderLiveGate();
     checkRoute();
   });
+  // (18 déc. 2026) raccourci iPad « Ajouter à Mon Répertoire » (feuille de partage de Safari sur Ultimate
+  // Guitar) : il ouvre « #chart-import=<JSON {title, artist, key, content, url}> ». On met la partition de
+  // côté (sessionStorage) et on passe à la route admin ; elle s'ouvre dans l'éditeur des partitions une fois
+  // Hubert connecté (showPendingChart). Rien n'est enregistré sans qu'il touche « Enregistrer ».
+  (function captureChartImport() {
+    const m = /^#chart-import=([\s\S]*)$/.exec(location.hash);
+    if (!m) return;
+    try {
+      const d = JSON.parse(decodeURIComponent(m[1]));
+      if (d && typeof d.content === "string" && d.content.trim()) {
+        sessionStorage.setItem("jb_chart_pending", JSON.stringify({
+          title: String(d.title || "").slice(0, 200), artist: String(d.artist || "").slice(0, 200),
+          key: String(d.key || "").slice(0, 12), content: d.content.slice(0, 60000),
+        }));
+      }
+    } catch (e) { /* lien abîmé : on ignore */ }
+    history.replaceState(null, "", location.pathname + location.search + "#admin");
+  })();
   checkRoute();
 
   // Bascule entre l'appli normale et la page "Pas en spectacle" côté public (jamais sur la route
@@ -10917,6 +10935,7 @@ répertoire</button>
 
   onSnapshot(doc(db, "catalog", "all"), (snap) => {
     catalogSongs = snap.data()?.songs || [];
+    if (isAdmin && typeof showPendingChart === "function") showPendingChart(); // partition du raccourci iPad
     // Étiquette du panneau "HU3ER7-670" : suit le nombre de chansons, comme le titre "670 Chansons"
     document.querySelectorAll(".jb-catalog-frame-caps-top").forEach((el) => { el.dataset.count = catalogSongs.length; });
     // Comme pour "config/settings", ce tout premier instantané peut arriver vide (pas encore de
@@ -12246,7 +12265,7 @@ répertoire</button>
       try { localStorage.removeItem("jb-admin-device"); } catch (e) {}
     }
     setSpecialRequestsListener(isAdmin);
-    if (isAdmin && typeof loadAllCharts === "function") loadAllCharts(); // partitions (18 déc. 2026)
+    if (isAdmin && typeof loadAllCharts === "function") loadAllCharts().then(() => showPendingChart()); // partitions (18 déc. 2026)
     setTipsListener(isAdmin);
     if (isAdmin) { try { startChat(); renderChat(); } catch (e) { console.warn("chat admin", e); } }
     document.getElementById("jb-login").hidden = isAdmin;
@@ -12880,6 +12899,37 @@ répertoire</button>
     const el = document.getElementById("jb-chart-status");
     el.hidden = !msg; el.textContent = msg || "";
   }
+  // ---- partition reçue du raccourci iPad « Ajouter à Mon Répertoire » (voir captureChartImport) ----
+  function chartPending() {
+    try { return JSON.parse(sessionStorage.getItem("jb_chart_pending") || "null"); } catch (e) { return null; }
+  }
+  function chartClearPending() { try { sessionStorage.removeItem("jb_chart_pending"); } catch (e) {} }
+  // texte Ultimate Guitar ([ch]G[/ch], [tab]…[/tab]) → partition : titre, artiste, tonalité en tête
+  function chartPendingText(p) {
+    const body = String(p.content || "").replace(/\r\n?/g, "\n").replace(/\[\/?(?:ch|tab)\]/g, "").replace(/^\n+/, "");
+    return `${p.title || ""}\n${p.artist || ""}\n${p.key ? `Key: ${p.key}\n` : ""}\n${body}`;
+  }
+  // ouvre l'éditeur de la chanson avec la partition reçue (Hubert vérifie puis touche « Enregistrer »)
+  async function openChartForImport(id, p) {
+    await openChart(id);
+    if (chartCurrentId !== id) return;
+    const song = catalogSongs.find((s) => s.id === id);
+    document.getElementById("jb-chart-text").value = chartPendingText(p);
+    document.getElementById("jb-chart-body").hidden = true;
+    document.getElementById("jb-chart-editor").hidden = false;
+    chartStatus(at(`Partition d'Ultimate Guitar pour « ${song ? song.title : p.title} ». Vérifie, puis touche Enregistrer.`, `Ultimate Guitar chart for “${song ? song.title : p.title}”. Check it, then tap Save.`)
+      + (chartCache[id] ? "\n" + at("Elle remplacera la partition actuelle.", "It will replace the current chart.") : ""));
+  }
+  var chartPendingShown = false; // une seule fois par chargement (le catalogue peut renvoyer plusieurs instantanés)
+  async function showPendingChart() {
+    const p = chartPending();
+    if (!p || !isAdmin || !catalogSongs.length || chartPendingShown) return;
+    chartPendingShown = true;
+    const { song } = chartMatchSong("", "", { title: p.title, artist: p.artist });
+    if (song) { openChartForImport(song.id, p); return; }
+    chartStatus(at(`Partition reçue : « ${p.title} — ${p.artist} ». Aucune chanson correspondante dans le répertoire : cherche-la ci-dessus, la partition s'ouvrira prête à enregistrer.`,
+      `Chart received: “${p.title} — ${p.artist}”. No matching song: search for it above and the chart will open ready to save.`));
+  }
   // défilement automatique (vitesse 1 à 10)
   function chartSpeed() { return Math.min(10, Math.max(1, Number(safeStorageGet("jb_chart_speed")) || 3)); }
   function stopChartScroll() {
@@ -13003,7 +13053,9 @@ répertoire</button>
       const b = e.target.closest("[data-chart-open]");
       if (!b) return;
       search.value = ""; results.hidden = true; search.blur();
-      openChart(b.dataset.chartOpen);
+      const pending = chartPending();
+      if (pending) openChartForImport(b.dataset.chartOpen, pending);
+      else openChart(b.dataset.chartOpen);
     });
     document.addEventListener("click", (e) => { if (!e.target.closest(".jb-chart-search-wrap")) results.hidden = true; });
     pane.querySelector(".jb-chart-tools").addEventListener("click", (e) => {
@@ -13030,7 +13082,10 @@ répertoire</button>
       e.target.value = "";
       if (files.length) { chartStatus(at(`Import de ${files.length} fichier(s)…`, `Importing ${files.length} file(s)…`)); importChartFiles(files); }
     });
-    document.getElementById("jb-chart-cancel").addEventListener("click", () => openChart(chartCurrentId));
+    document.getElementById("jb-chart-cancel").addEventListener("click", () => {
+      if (chartPending()) { chartClearPending(); chartStatus(""); }
+      openChart(chartCurrentId);
+    });
     document.getElementById("jb-chart-save").addEventListener("click", async () => {
       const id = chartCurrentId;
       if (!id || !db) return;
@@ -13044,6 +13099,7 @@ répertoire</button>
           await deleteDoc(doc(db, "charts", id));
           chartCache[id] = null;
         }
+        chartClearPending();
         chartStatus("");
         openChart(id);
       } catch (e) {
@@ -13055,6 +13111,7 @@ répertoire</button>
     renderChartView();
     // aperçu local seulement : accès pour tester l'affichage sans rien écrire dans Firestore
     if (location.hostname === "localhost") window.__jbChart = { cache: chartCache, open: openChart, parse: parseChart, match: (t, n) => { const r = chartMatchSong(t, n); return r.song ? `${r.song.title} — ${r.song.artist}` : null; },
+      pending: () => chartPending(), importPending: (id) => openChartForImport(id, chartPending()),
       entries: (name, text) => chartFileEntries(name, text).map((e) => { const r = chartMatchSong(e.text, e.name, e.meta); return r.song ? `${r.song.title} — ${r.song.artist}` : null; }) };
   })();
 

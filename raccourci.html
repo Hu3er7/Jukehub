@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex" />
+<title>Raccourci « Ajouter à Mon Répertoire »</title>
+<style>
+  body { margin: 0; padding: 24px; background: #0d0b14; color: #eee; font: 17px/1.5 -apple-system, system-ui, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; }
+  h1 { color: #ffd23f; font-size: 1.5rem; }
+  h2 { color: #7cff9b; font-size: 1.1rem; margin-top: 28px; }
+  ol { padding-left: 1.3em; }
+  li { margin: 6px 0; }
+  b { color: #fff; }
+  .ui { color: #6fc3ff; font-weight: 600; }
+  textarea { width: 100%; height: 220px; box-sizing: border-box; background: #000; color: #7cff9b; border: 1px solid #333; border-radius: 8px; padding: 10px; font: 13px/1.4 ui-monospace, Menlo, monospace; }
+  button { margin-top: 10px; padding: 12px 22px; font-size: 1rem; font-weight: 700; border: 0; border-radius: 10px; background: #ffd23f; color: #000; }
+  .note { color: #aaa; font-size: .92rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Raccourci « Ajouter à Mon Répertoire »</h1>
+  <p>Sur une page d'Ultimate Guitar ouverte dans <b>Safari</b> : Partager → <span class="ui">Ajouter à Mon Répertoire</span>.
+  La partition s'ouvre dans la section Partitions de ton compte admin, prête à enregistrer.</p>
+
+  <h2>1. Copier le script</h2>
+  <textarea id="code" readonly spellcheck="false"></textarea>
+  <button type="button" id="copy">Copier le script</button>
+
+  <h2>2. Créer le raccourci (une seule fois)</h2>
+  <ol>
+    <li>Ouvre l'app <b>Raccourcis</b> (Shortcuts), onglet <span class="ui">Shortcuts</span>, puis touche <span class="ui">+</span>.</li>
+    <li>Touche le nom en haut → <span class="ui">Rename</span> → écris <b>Ajouter à Mon Répertoire</b>.</li>
+    <li>Dans la recherche d'actions, tape <b>JavaScript</b> et ajoute <span class="ui">Run JavaScript on Web Page</span>.</li>
+    <li>Touche le texte du script dans cette action, efface tout et <b>colle</b> le script copié.</li>
+    <li>Ajoute l'action <span class="ui">Open URLs</span> : elle doit utiliser <span class="ui">JavaScript Result</span>.</li>
+    <li>Touche <span class="ui">ⓘ</span> (ou le nom en haut) → active <span class="ui">Show in Share Sheet</span>.
+      En haut du raccourci, règle « Receive » sur <span class="ui">Safari web pages</span> seulement.</li>
+    <li>Touche <span class="ui">Done</span>.</li>
+  </ol>
+
+  <h2>3. Autoriser les scripts</h2>
+  <ol>
+    <li>App <b>Réglages</b> (Settings) → <span class="ui">Apps</span> → <span class="ui">Shortcuts</span> → <span class="ui">Advanced</span> → active <span class="ui">Allow Running Scripts</span>.</li>
+    <li>La première fois, le raccourci demande la permission pour <b>tabs.ultimate-guitar.com</b> : choisis <span class="ui">Always Allow</span>.</li>
+  </ol>
+
+  <h2>4. Utilisation</h2>
+  <ol>
+    <li>Ouvre la partition sur Ultimate Guitar <b>dans Safari</b> (pas dans l'app Ultimate Guitar ni dans Chrome).</li>
+    <li>Partager → <span class="ui">Ajouter à Mon Répertoire</span>.</li>
+    <li>Mon Répertoire s'ouvre (connecte-toi en admin si on te le demande), iPad à l'horizontale.</li>
+    <li>La partition apparaît dans l'éditeur, associée à la chanson du répertoire. Vérifie et touche <b>Enregistrer</b>.
+      Si la chanson n'est pas trouvée, cherche-la dans la barre des partitions : elle s'ouvrira prête à enregistrer.</li>
+  </ol>
+  <p class="note">Rien n'est enregistré tant que tu ne touches pas « Enregistrer ». « Annuler » oublie la partition reçue.</p>
+</main>
+<script>
+  // Script du raccourci : lit la partition de la page Ultimate Guitar ouverte dans Safari
+  // (données « js-store » de la page ; sinon le texte <pre>), puis renvoie l'adresse
+  // https://monrepertoire.ca/#chart-import=… que l'action « Open URLs » ouvre.
+  const SCRIPT = `var r = { title: "", artist: "", key: "", content: "", url: location.href };
+try {
+  var d = JSON.parse(document.querySelector(".js-store").getAttribute("data-content")).store.page.data;
+  r.title = d.tab.song_name || "";
+  r.artist = d.tab.artist_name || "";
+  r.key = d.tab.tonality_name || "";
+  r.content = (d.tab_view.wiki_tab || {}).content || "";
+} catch (e) {}
+if (!r.content) {
+  var pre = document.querySelector("pre");
+  if (pre) r.content = pre.innerText;
+  var m = /^(.*?)\\s+(?:CHORDS|TABS?|UKULELE CHORDS)\\b.*?\\bby\\s+(.+?)\\s+@/i.exec(document.title);
+  if (m) { r.title = r.title || m[1]; r.artist = r.artist || m[2]; }
+}
+completion(r.content
+  ? "https://monrepertoire.ca/#chart-import=" + encodeURIComponent(JSON.stringify(r))
+  : "https://monrepertoire.ca/#admin");`;
+  const ta = document.getElementById("code");
+  ta.value = SCRIPT;
+  document.getElementById("copy").addEventListener("click", async (e) => {
+    try { await navigator.clipboard.writeText(SCRIPT); }
+    catch (err) { ta.focus(); ta.select(); document.execCommand("copy"); }
+    e.target.textContent = "Copié ✓";
+    setTimeout(() => { e.target.textContent = "Copier le script"; }, 2000);
+  });
+</script>
+</body>
+</html>
