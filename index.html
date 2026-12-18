@@ -6645,7 +6645,7 @@ html[data-jb-bg="matrix"] #jb-public .jb-style-heading-row h2 { font-size: 18.4p
           <span class="jb-chart-sep"></span>
           <button type="button" data-ct="edit" title="Modifier / coller la partition">✎</button>
           <button type="button" data-ct="import" title="Importer des fichiers exportés d'OnSong">⇪</button>
-          <input type="file" id="jb-chart-file" multiple hidden accept=".onsong,.chordpro,.cho,.crd,.pro,.chopro,.txt,text/plain" />
+          <input type="file" id="jb-chart-file" multiple hidden accept=".onsong,.chordpro,.cho,.crd,.pro,.chopro,.txt,.json,text/plain,application/json" />
         </div>
       </div>
       <div id="jb-chart-body" class="jb-chart-body">
@@ -7212,7 +7212,7 @@ répertoire</button>
   // changé, ça veut dire qu'une nouvelle version a été publiée : on recharge
   // la page automatiquement pour que le client (et le tableau de bord admin)
   // ne restent jamais coincés sur une vieille copie en cache.
-  const APP_BUILD = "2026-10-22.310";
+  const APP_BUILD = "2026-10-22.311";
   (function setupAutoUpdateCheck() {
     const CHECK_INTERVAL_MS = 5 * 60 * 1000; // 5 minutes
     let checking = false;
@@ -12842,7 +12842,8 @@ répertoire</button>
     const keyShown = baseKey ? chartTransposeChord(baseKey, semis, flats) : "";
     const tc = (c) => escapeHtml(chartTransposeChord(c, semis, flats));
     const html = [];
-    html.push(`<div class="jb-chart-head"><div><div class="jb-chart-artist">${escapeHtml(p.artist || song?.artist || ch.artist || "")}</div><div class="jb-chart-title">${escapeHtml(p.title || song?.title || ch.title || "")}</div></div>${keyShown ? `<div class="jb-chart-key">Key of ${escapeHtml(keyShown)}${p.capo ? ` · Capo ${escapeHtml(p.capo)}` : ""}</div>` : ""}</div>`);
+    // artiste et titre pris dans le répertoire (dans l'OnSong de Hubert, titre et artiste sont souvent inversés)
+    html.push(`<div class="jb-chart-head"><div><div class="jb-chart-artist">${escapeHtml(song?.artist || ch.artist || p.artist || "")}</div><div class="jb-chart-title">${escapeHtml(song?.title || ch.title || p.title || "")}</div></div>${keyShown ? `<div class="jb-chart-key">Key of ${escapeHtml(keyShown)}${p.capo ? ` · Capo ${escapeHtml(p.capo)}` : ""}</div>` : ""}</div>`);
     p.blocks.forEach((b) => {
       if (b.t === "blank") html.push(`<div class="jb-chart-line">&nbsp;</div>`);
       else if (b.t === "sec") html.push(`<div class="jb-chart-sec">${escapeHtml(b.v)}</div>`);
@@ -12911,23 +12912,72 @@ répertoire</button>
     box.hidden = false;
   }
   // import des fichiers exportés d'OnSong (.onsong / ChordPro / texte) : associés aux chansons du répertoire par le titre
-  async function importChartFiles(files) {
-    if (!db || !isAdmin) return;
+  // chanson du répertoire qui correspond à une partition (titre + artiste, dans un sens ou dans l'autre)
+  // (18 déc. 2026) les titres d'OnSong ont parfois le tempo collé (« GET BACK 120bpm ») et des fautes
+  // (« Elvis Preasley », « Wiskey Glasses ») : on retire le tempo puis on tolère quelques lettres de différence
+  function chartCleanTitle(t) { return String(t || "").replace(/\b\d{2,3}\s*bpm\b/ig, "").replace(/\((?:ver|version)\s*\d+\)/ig, "").trim(); }
+  function chartStripArticle(k) { return k.replace(/^(the|a|an|le|la|les|l)(?=[a-z0-9]{3})/, ""); }
+  function chartNear(a, b) {
+    a = chartStripArticle(a); b = chartStripArticle(b);
+    if (!a || !b) return false;
+    if (a === b) return true;
+    const L = Math.max(a.length, b.length);
+    if (Math.abs(a.length - b.length) > 4) return false;
+    return editDistance(a, b) <= (L < 6 ? 0 : L < 12 ? 1 : Math.floor(L / 6));
+  }
+  function chartMatchSong(text, fileName, meta) {
     const byTitle = new Map();
     catalogSongs.forEach((s) => { const k = searchKey(s.title); if (!byTitle.has(k)) byTitle.set(k, []); byTitle.get(k).push(s); });
+    const p = meta ? null : parseChart(text);
+    const fromName = String(fileName || "").replace(/\.[^.]+$/, "");
+    const title = meta ? meta.title : (p.title || fromName.split(" - ")[0]);
+    const artist = meta ? meta.artist : (p.artist || (fromName.includes(" - ") ? fromName.split(" - ").slice(1).join(" - ") : ""));
+    // (18 déc. 2026) dans l'OnSong de Hubert, la 1re ligne est souvent l'ARTISTE (« Adele ») et la 2e la chanson
+    // (« SOMEONE LIKE YOU ») : on essaie les deux sens ; l'autre ligne départage les chansons de même titre
+    const pick = (t, a) => {
+      const list = byTitle.get(searchKey(chartCleanTitle(t))) || [];
+      if (!list.length) return null;
+      const same = a ? list.find((s) => searchKey(s.artist || "") === searchKey(a)) : null;
+      return same || list[0];
+    };
+    // titre approximatif : il faut aussi un artiste approximativement pareil, sauf si le titre est long et unique
+    const fuzzy = (t, a) => {
+      const kt = searchKey(chartCleanTitle(t)), ka = searchKey(a || "");
+      if (!kt) return null;
+      const cands = catalogSongs.filter((s) => chartNear(searchKey(s.title), kt));
+      if (!cands.length) return null;
+      return cands.find((s) => chartNear(searchKey(s.artist || ""), ka))
+        || (cands.length === 1 && chartStripArticle(searchKey(cands[0].title)) === chartStripArticle(kt) && kt.length >= 8 ? cands[0] : null);
+    };
+    const bothWays = [pick(title, artist), pick(artist, title)];
+    const exact = bothWays.find((s, k) => s && searchKey(s.artist || "") === searchKey(k ? title : artist));
+    const song = exact || bothWays[0] || bothWays[1] || fuzzy(title, artist) || fuzzy(artist, title) || null;
+    return { song, title, artist };
+  }
+  // lit un fichier choisi : soit une partition, soit un paquet JSON { songs:[{title, artist, content}] }
+  // (paquet fait à partir de la sauvegarde OnSong.backup : toutes les chansons d'un coup, une par entrée)
+  function chartFileEntries(name, text) {
+    if (/\.json$/i.test(name)) {
+      try {
+        const j = JSON.parse(text);
+        const list = Array.isArray(j) ? j : (j && j.songs) || [];
+        return list.filter((s) => s && typeof s.content === "string")
+          .map((s) => ({ text: s.content, name: "", meta: { title: String(s.title || ""), artist: String(s.artist || "") } }));
+      } catch (e) { return []; }
+    }
+    return [{ text, name, meta: null }];
+  }
+  async function importChartFiles(files) {
+    if (!db || !isAdmin) return;
     const ok = [], miss = [];
     for (const f of files) {
-      let text = "";
-      try { text = await f.text(); } catch (e) { miss.push(f.name); continue; }
-      const p = parseChart(text);
-      const fromName = f.name.replace(/\.[^.]+$/, "");
-      const title = p.title || fromName.split(" - ")[0];
-      const artist = p.artist || (fromName.includes(" - ") ? fromName.split(" - ").slice(1).join(" - ") : "");
-      let list = byTitle.get(searchKey(title)) || [];
-      if (list.length > 1 && artist) list = list.filter((s) => searchKey(s.artist || "") === searchKey(artist)).concat(list).slice(0, 1);
-      const song = list[0];
-      if (!song) { miss.push(`${title}${artist ? " — " + artist : ""}`); continue; }
-      ok.push({ song, text });
+      let raw = "";
+      try { raw = await f.text(); } catch (e) { miss.push(f.name); continue; }
+      for (const { text, name, meta } of chartFileEntries(f.name, raw)) {
+        const { song, title, artist } = chartMatchSong(text, name, meta);
+        if (!song) { miss.push(`${title}${artist ? " — " + artist : ""}`); continue; }
+        ok.push({ song, text });
+      }
     }
     let saved = 0;
     for (let i = 0; i < ok.length; i += 300) {
@@ -13004,7 +13054,8 @@ répertoire</button>
     document.getElementById("jb-chart-body").addEventListener("pointerdown", () => { if (chartScrollOn) stopChartScroll(); });
     renderChartView();
     // aperçu local seulement : accès pour tester l'affichage sans rien écrire dans Firestore
-    if (location.hostname === "localhost") window.__jbChart = { cache: chartCache, open: openChart, parse: parseChart };
+    if (location.hostname === "localhost") window.__jbChart = { cache: chartCache, open: openChart, parse: parseChart, match: (t, n) => { const r = chartMatchSong(t, n); return r.song ? `${r.song.title} — ${r.song.artist}` : null; },
+      entries: (name, text) => chartFileEntries(name, text).map((e) => { const r = chartMatchSong(e.text, e.name, e.meta); return r.song ? `${r.song.title} — ${r.song.artist}` : null; }) };
   })();
 
   // ---------- Interrupteur « Afficher les montants sur le site » (19 oct. 2026) ----------
