@@ -159,6 +159,12 @@ service cloud.firestore {
       allow list, write: if isAdmin();
     }
 
+    // Partitions (18 déc. 2026) : une par chanson, texte OnSong / ChordPro — Hubert seulement (lecture ET écriture :
+    // les paroles des partitions ne doivent pas être lisibles par le public)
+    match /charts/{songId} {
+      allow read, write: if isAdmin();
+    }
+
     // Compteur cumulatif de demandes par artiste (mis à jour par chaque client à chaque demande)
     match /stats/{docId} {
       allow read: if true;

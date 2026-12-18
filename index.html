@@ -2850,6 +2850,71 @@ html[data-jb-bg="matrix"] #jb-public :is(#jb-pl-search-input, #jb-chat-input) {
   #jb-app .jb-contact-card textarea { resize: none; }
   #jb-app .jb-contact-card .jb-name-check-actions { margin-top: 4px; }
   #jb-public .jb-offline-top { flex-wrap: wrap; row-gap: 12px; }
+  /* ===== PARTITIONS (18 déc. 2026, Hubert) : section à gauche du panneau admin, iPad à l'horizontale ===== */
+  #jb-admin .jb-chart-pane { display: none; }
+  @media (min-width: 900px) and (orientation: landscape) {
+    #jb-admin:has(#jb-dashboard:not([hidden])) {
+      display: flex !important; gap: 14px; align-items: stretch; height: 100dvh; box-sizing: border-box;
+      padding: 10px 12px !important; overflow: hidden;
+    }
+    #jb-admin:has(#jb-dashboard:not([hidden])) .jb-chart-pane {
+      display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; min-height: 0;
+      background: #0d0d10; border: 1px solid #2c2c34; border-radius: 14px; overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+    #jb-admin:has(#jb-dashboard:not([hidden])) #jb-dashboard {
+      flex: 0 0 380px; width: 380px; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+    }
+  }
+  #jb-admin .jb-chart-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px; border-bottom: 1px solid #2c2c34; background: #141418; }
+  #jb-admin .jb-chart-search-wrap { position: relative; flex: 1 1 200px; min-width: 160px; }
+  #jb-admin #jb-chart-search {
+    width: 100%; box-sizing: border-box; margin: 0; padding: 8px 10px; font-size: 16px; border-radius: 8px;
+    background: #0d0d10; color: #e8e8ee; border: 1px solid #3a3a44; font-family: inherit; clip-path: none;
+  }
+  #jb-admin .jb-chart-results {
+    position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 30; max-height: 55vh; overflow-y: auto;
+    background: #17171c; border: 1px solid #3a3a44; border-radius: 8px; box-shadow: 0 10px 26px rgba(0, 0, 0, 0.6);
+  }
+  #jb-admin .jb-chart-results[hidden] { display: none; }
+  #jb-admin .jb-chart-results button {
+    display: flex; width: 100%; justify-content: space-between; gap: 10px; padding: 9px 12px; border: none; border-bottom: 1px solid #24242b;
+    background: none; color: #e8e8ee; text-align: left; font-size: 15px; cursor: pointer; clip-path: none; font-family: inherit; letter-spacing: 0; text-transform: none;
+  }
+  #jb-admin .jb-chart-results button small { color: #8a8a96; }
+  #jb-admin .jb-chart-results button.jb-has-chart b { color: #7cff9b; }
+  #jb-admin .jb-chart-tools { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+  #jb-admin .jb-chart-tools button {
+    min-width: 36px; height: 34px; padding: 0 8px; border-radius: 8px; border: 1px solid #3a3a44; background: #1e1e24;
+    color: #e8e8ee; font-size: 16px; font-weight: 700; cursor: pointer; clip-path: none; font-family: inherit; letter-spacing: 0; text-transform: none;
+  }
+  #jb-admin .jb-chart-tools button.jb-on { background: #7cff9b; color: #0d0d10; border-color: #7cff9b; }
+  #jb-admin .jb-chart-tr { min-width: 22px; text-align: center; color: #ffd23f; font-weight: 700; font-variant-numeric: tabular-nums; }
+  #jb-admin .jb-chart-sep { width: 1px; height: 22px; background: #3a3a44; margin: 0 4px; }
+  #jb-admin .jb-chart-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 18px 22px 40vh; }
+  #jb-admin .jb-chart-view { --cfs: 20px; font-size: var(--cfs); line-height: 1.25; color: #7cff9b; }
+  #jb-admin .jb-chart-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 14px; }
+  #jb-admin .jb-chart-artist { color: #ff3b3b; font-size: 2.2em; font-weight: 800; line-height: 1.05; }
+  #jb-admin .jb-chart-title { color: #ffd23f; font-size: 1.45em; font-weight: 700; text-transform: uppercase; line-height: 1.1; }
+  #jb-admin .jb-chart-key { color: #ffd23f; font-size: 1.4em; font-weight: 700; white-space: nowrap; }
+  #jb-admin .jb-chart-sec { color: #7cff9b; font-weight: 700; margin: 0.9em 0 0.15em; }
+  #jb-admin .jb-chart-line { white-space: pre-wrap; min-height: 1.25em; }
+  #jb-admin .jb-chart-line.jb-chords-only { color: #fff; font-weight: 700; white-space: pre; font-family: Menlo, Consolas, monospace; font-size: 0.9em; }
+  #jb-admin .jb-chart-comment { color: #8a8a96; font-style: italic; }
+  #jb-admin .jb-cseg { display: inline-flex; flex-direction: column; vertical-align: bottom; }
+  #jb-admin .jb-cseg > b { color: #fff; font-weight: 700; min-height: 1.15em; line-height: 1.15em; padding-right: 0.35em; white-space: pre; }
+  #jb-admin .jb-cseg > span { white-space: pre; }
+  #jb-admin .jb-chart-empty { color: #8a8a96; font-size: 17px; line-height: 1.5; }
+  #jb-admin .jb-chart-empty a { color: #5af4f0; }
+  #jb-admin .jb-chart-editor { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 8px; padding: 10px; }
+  #jb-admin .jb-chart-editor[hidden] { display: none; }
+  #jb-admin #jb-chart-text {
+    flex: 1 1 auto; min-height: 200px; resize: none; padding: 10px; border-radius: 8px; border: 1px solid #3a3a44;
+    background: #0d0d10; color: #e8e8ee; font: 15px/1.35 Menlo, Consolas, monospace; clip-path: none;
+  }
+  #jb-admin .jb-chart-editor-actions { display: flex; gap: 8px; }
+  #jb-admin .jb-chart-status { margin: 0; padding: 8px 12px; border-top: 1px solid #2c2c34; color: #e8e8ee; font-size: 14px; background: #141418; max-height: 30vh; overflow-y: auto; white-space: pre-wrap; }
+  #jb-admin .jb-chart-status[hidden] { display: none; }
   /* « Les demandes de la soirée » : rose néon, un peu plus gros, centré — dans les 4 thèmes (Hubert, 21 nov. 2026) */
   html #jb-public .jb-chat-frame h3.jb-chat-top-title {
     color: #ff6ae6 !important; text-align: center !important; font-size: 0.95rem !important; margin: 3px 0 6px !important; line-height: 1.1 !important; /* +5px (Hubert, 21 nov. 2026) */
@@ -6555,6 +6620,47 @@ html[data-jb-bg="matrix"] #jb-public .jb-style-heading-row h2 { font-size: 18.4p
       <a href="#" class="jb-back-link">← Retour au site public</a>
     </form>
 
+    <!-- (18 déc. 2026, Hubert) PARTITIONS — remplace OnSong : sur iPad à l'horizontale, la partition s'affiche à
+         gauche du panneau admin. Toucher une chanson de « Choix du public » l'ouvre ici ; la recherche ouvre n'importe
+         quelle chanson du répertoire. Partitions dans Firestore « charts/{id de la chanson} », lisibles par l'admin
+         seulement. Voir openChart() / parseChart(). -->
+    <aside id="jb-chart-pane" class="jb-chart-pane" aria-label="Partition">
+      <div class="jb-chart-bar">
+        <div class="jb-chart-search-wrap">
+          <input id="jb-chart-search" type="text" autocomplete="off" placeholder="🔍 Partition…" />
+          <div id="jb-chart-results" class="jb-chart-results" hidden></div>
+        </div>
+        <div class="jb-chart-tools">
+          <button type="button" data-ct="tr-" title="Baisser d'un demi-ton">♭</button>
+          <span id="jb-chart-tr" class="jb-chart-tr">0</span>
+          <button type="button" data-ct="tr+" title="Monter d'un demi-ton">♯</button>
+          <span class="jb-chart-sep"></span>
+          <button type="button" data-ct="fs-" title="Texte plus petit">A−</button>
+          <button type="button" data-ct="fs+" title="Texte plus gros">A+</button>
+          <span class="jb-chart-sep"></span>
+          <button type="button" data-ct="scroll" id="jb-chart-play" title="Défilement automatique">▶</button>
+          <button type="button" data-ct="sp-" title="Plus lent">−</button>
+          <span id="jb-chart-speed" class="jb-chart-tr">3</span>
+          <button type="button" data-ct="sp+" title="Plus vite">+</button>
+          <span class="jb-chart-sep"></span>
+          <button type="button" data-ct="edit" title="Modifier / coller la partition">✎</button>
+          <button type="button" data-ct="import" title="Importer des fichiers exportés d'OnSong">⇪</button>
+          <input type="file" id="jb-chart-file" multiple hidden accept=".onsong,.chordpro,.cho,.crd,.pro,.chopro,.txt,text/plain" />
+        </div>
+      </div>
+      <div id="jb-chart-body" class="jb-chart-body">
+        <div id="jb-chart-view" class="jb-chart-view"></div>
+      </div>
+      <div id="jb-chart-editor" class="jb-chart-editor" hidden>
+        <textarea id="jb-chart-text" spellcheck="false" placeholder="Titre&#10;Artiste&#10;Key: D&#10;&#10;Verse 1:&#10;[D]Paroles avec [G]accords…"></textarea>
+        <div class="jb-chart-editor-actions">
+          <button type="button" id="jb-chart-save" class="jb-btn-primary">Enregistrer</button>
+          <button type="button" id="jb-chart-cancel" class="jb-btn-ghost">Annuler</button>
+        </div>
+      </div>
+      <p id="jb-chart-status" class="jb-chart-status" hidden></p>
+    </aside>
+
     <div id="jb-dashboard" class="jb-dashboard" hidden>
       <!-- 26 oct. 2026 (Hubert, fenêtre admin étroite sur iPad) : plus de titre « Panneau admin » ;
            « Nouvelle soirée », en plus petit, prend sa place en haut à gauche -->
@@ -7106,7 +7212,7 @@ répertoire</button>
   // changé, ça veut dire qu'une nouvelle version a été publiée : on recharge
   // la page automatiquement pour que le client (et le tableau de bord admin)
   // ne restent jamais coincés sur une vieille copie en cache.
-  const APP_BUILD = "2026-10-22.309";
+  const APP_BUILD = "2026-10-22.310";
   (function setupAutoUpdateCheck() {
     const CHECK_INTERVAL_MS = 5 * 60 * 1000; // 5 minutes
     let checking = false;
@@ -8007,7 +8113,7 @@ répertoire</button>
   const FB_VERSION = "12.18.0";
   let initializeApp, getFirestore, doc, setDoc, updateDoc, deleteDoc, onSnapshot,
     collection, runTransaction, increment, serverTimestamp, writeBatch, query, where, Timestamp,
-    orderBy, limit, addDoc, getDocs,
+    orderBy, limit, addDoc, getDocs, getDoc,
     enableNetwork, disableNetwork, getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut,
     initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
     getFunctions, httpsCallable;
@@ -8016,7 +8122,7 @@ répertoire</button>
     ({
       getFirestore, doc, setDoc, updateDoc, deleteDoc, onSnapshot,
       collection, runTransaction, increment, serverTimestamp, writeBatch, query, where, Timestamp,
-      orderBy, limit, addDoc, getDocs, // chat room (26 oct. 2026)
+      orderBy, limit, addDoc, getDocs, getDoc, // chat room (26 oct. 2026) ; getDoc : partitions (18 déc. 2026)
       enableNetwork, disableNetwork,
       initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
     } = await importWithRetry(`https://www.gstatic.com/firebasejs/${FB_VERSION}/firebase-firestore.js`));
@@ -12140,6 +12246,7 @@ répertoire</button>
       try { localStorage.removeItem("jb-admin-device"); } catch (e) {}
     }
     setSpecialRequestsListener(isAdmin);
+    if (isAdmin && typeof loadAllCharts === "function") loadAllCharts(); // partitions (18 déc. 2026)
     setTipsListener(isAdmin);
     if (isAdmin) { try { startChat(); renderChat(); } catch (e) { console.warn("chat admin", e); } }
     document.getElementById("jb-login").hidden = isAdmin;
@@ -12278,7 +12385,7 @@ répertoire</button>
       // majuscules + accents conservés, a fonctionné). Voir l'historique détaillé au-dessus
       // d'onsongSlug().
       li.innerHTML = `
-        <a class="jb-slot-onsong-wrap jb-onsong-link" href="${onsongHref(id, v.title)}" title="Ouvrir la partition dans OnSong">
+        <a class="jb-slot-onsong-wrap jb-onsong-link" data-song="${escapeHtml(id)}" href="${onsongHref(id, v.title)}" title="Ouvrir la partition">
           ${(v.requests || 0) > 0 ? `<span class="jb-slot-votes jb-admin-amount">${escapeHtml(formatMoney(v.requests))}</span>` : "" /* plus de « 0 $ » ni de case vide qui décalait le titre (Hubert, 19-20 nov. 2026) */}
           <span class="jb-slot-info">
             <span class="jb-slot-title">${escapeHtml(v.title) /* plus d'icône 📄 devant le titre (Hubert, 20 nov. 2026) */}</span>
@@ -12292,6 +12399,10 @@ répertoire</button>
 
     list.querySelectorAll("[data-played]").forEach((btn) => {
       btn.addEventListener("click", () => handleMarkPlayedClick(btn.dataset.played));
+    });
+    // (18 déc. 2026) iPad à l'horizontale : toucher la chanson ouvre sa partition à gauche (au lieu d'OnSong)
+    list.querySelectorAll(".jb-onsong-link[data-song]").forEach((a) => {
+      a.addEventListener("click", (e) => { if (chartPaneActive()) { e.preventDefault(); openChart(a.dataset.song); } });
     });
   }
 
@@ -12582,6 +12693,319 @@ répertoire</button>
     container.querySelectorAll("[data-burn]").forEach((b) => b.addEventListener("click", () => toggleBurn(b.dataset.burn, true)));
     container.querySelectorAll("[data-unburn]").forEach((b) => b.addEventListener("click", () => toggleBurn(b.dataset.unburn, false)));
   }
+
+  // ============================================================
+  //  PARTITIONS (18 déc. 2026, Hubert) — remplacent OnSong
+  // ============================================================
+  // Une partition = texte au format OnSong / ChordPro (accords [D] dans les paroles, ou ligne d'accords au-dessus des
+  // paroles comme Ultimate Guitar), gardé dans Firestore « charts/{id de la chanson} » (admin seulement).
+  var chartCache = {};       // id de chanson → { content, title, artist } (null = vérifié, pas de partition)
+  var chartAllLoaded = false;
+  var chartCurrentId = null;
+  var chartScrollOn = false, chartScrollRaf = 0, chartScrollAcc = 0, chartScrollLast = 0;
+  const CHART_NOTES_S = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+  const CHART_NOTES_F = ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"];
+  const CHART_FLAT_KEYS = new Set(["F", "Bb", "Eb", "Ab", "Db", "Gb", "Dm", "Gm", "Cm", "Fm", "Bbm", "Ebm"]);
+  const CHART_CHORD_RE = /^\(?[A-G][#b]?(?:maj|min|dim|aug|sus|add|m|M|°|ø|\+|-)?[0-9]{0,2}(?:(?:maj|sus|add|dim|aug|b|#|\+|-|M)[0-9]{0,2})*(?:\([^)]*\))?(?:\/[A-G][#b]?)?\)?$/;
+  const CHART_SEC_RE = /^\s*[\[{(]?\s*(intro|verse|couplet|chorus|refrain|pre-?chorus|pr[ée]-?refrain|bridge|pont|outro|solo|interlude|instrumental|tag|ending|fin|coda|hook|break|vamp|riff)\b[^\]})]*[\]})]?\s*:?\s*$/i;
+  function chartPaneActive() { return window.matchMedia && window.matchMedia("(min-width: 900px) and (orientation: landscape)").matches; }
+  function chartNoteIdx(n) { const i = CHART_NOTES_S.indexOf(n); return i >= 0 ? i : CHART_NOTES_F.indexOf(n); }
+  function chartShiftNote(n, semis, flats) {
+    const i = chartNoteIdx(n);
+    if (i < 0) return n;
+    return (flats ? CHART_NOTES_F : CHART_NOTES_S)[(((i + semis) % 12) + 12) % 12];
+  }
+  function chartTransposeChord(ch, semis, flats) {
+    if (!semis) return ch;
+    return ch.replace(/(^|\/|\()([A-G][#b]?)/g, (m, pre, note) => pre + chartShiftNote(note, semis, flats));
+  }
+  function chartIsChordLine(line) {
+    const toks = line.replace(/\[\/?ch\]/g, "").trim().split(/\s+/).filter((t) => t && !/^(\||x\d+|\d+x|N\.?C\.?|-+|\/+|\.{2,})$/i.test(t));
+    return toks.length > 0 && toks.every((t) => CHART_CHORD_RE.test(t));
+  }
+  // Texte → { title, artist, key, blocks:[{t:'sec'|'line'|'chords'|'segs'|'comment'|'blank', …}] }
+  function parseChart(text) {
+    const out = { title: "", artist: "", key: "", capo: "", blocks: [] };
+    const raw = String(text || "").replace(/\r\n?/g, "\n").replace(/\[\/?tab\]/g, "").split("\n");
+    const lines = [];
+    let headerDone = false, plainHead = 0;
+    for (let i = 0; i < raw.length; i++) {
+      let l = raw[i].replace(/\t/g, "    ").replace(/\s+$/, "");
+      const dir = l.match(/^\s*\{\s*([a-z_]+)\s*(?::\s*(.*?))?\s*\}\s*$/i);
+      if (dir) {
+        const k = dir[1].toLowerCase(), v = (dir[2] || "").trim();
+        if (k === "title" || k === "t") out.title = v;
+        else if (k === "artist" || k === "subtitle" || k === "st") out.artist = out.artist || v;
+        else if (k === "key") out.key = v;
+        else if (k === "capo") out.capo = v;
+        else if (k === "c" || k === "comment" || k === "ci" || k === "cb") lines.push({ t: CHART_SEC_RE.test(v) ? "sec" : "comment", v });
+        else if (k === "soc" || k === "start_of_chorus") lines.push({ t: "sec", v: v || "Chorus" });
+        else if (k === "sov" || k === "start_of_verse") lines.push({ t: "sec", v: v || "Verse" });
+        else if (k === "sob" || k === "start_of_bridge") lines.push({ t: "sec", v: v || "Bridge" });
+        continue;
+      }
+      const meta = l.match(/^\s*(key|capo|tempo|time|copyright|ccli|duration|flow|book|number|keywords|topic)\s*:\s*(.*)$/i);
+      if (meta) {
+        const k = meta[1].toLowerCase();
+        if (k === "key") out.key = meta[2].trim();
+        if (k === "capo") out.capo = meta[2].trim();
+        continue;
+      }
+      // en-tête OnSong : 1re ligne = titre, 2e = artiste (avant la 1re section / le 1er accord)
+      if (!headerDone && l.trim() && !CHART_SEC_RE.test(l) && !/\[[^\]]+\]/.test(l) && !chartIsChordLine(l) && plainHead < 2 && !out.title && lines.length === 0) {
+        out.title = l.trim(); plainHead++; continue;
+      }
+      if (!headerDone && l.trim() && plainHead === 1 && !out.artist && lines.length === 0 && !CHART_SEC_RE.test(l) && !/\[[^\]]+\]/.test(l) && !chartIsChordLine(l)) {
+        out.artist = l.trim(); plainHead++; continue;
+      }
+      if (l.trim()) headerDone = true;
+      if (!l.trim()) { lines.push({ t: "blank" }); continue; }
+      if (CHART_SEC_RE.test(l) || (/:\s*$/.test(l) && l.trim().length <= 28 && !/\[[^\]]+\]/.test(l))) {
+        lines.push({ t: "sec", v: l.trim().replace(/^[\[{(]\s*|\s*[\]})]?\s*:?\s*$/g, "") });
+        continue;
+      }
+      const clean = l.replace(/\[ch\]|\[\/ch\]/g, "");
+      if (/\[[^\]]+\]/.test(clean)) {
+        // ChordPro : [D]paroles [G]suite
+        const segs = [];
+        const re = /\[([^\]]+)\]/g;
+        let last = 0, m, chord = null;
+        while ((m = re.exec(clean))) {
+          if (m.index > last || chord !== null) segs.push({ c: chord, x: clean.slice(last, m.index) });
+          chord = m[1].trim(); last = re.lastIndex;
+        }
+        segs.push({ c: chord, x: clean.slice(last) });
+        lines.push({ t: "segs", segs: segs.filter((s) => s.c !== null || s.x) });
+        continue;
+      }
+      if (chartIsChordLine(clean)) { lines.push({ t: "chords", v: clean }); continue; }
+      lines.push({ t: "line", v: clean });
+    }
+    // ligne d'accords suivie d'une ligne de paroles (Ultimate Guitar) → accords posés au-dessus des mots
+    for (let i = 0; i < lines.length; i++) {
+      const a = lines[i], b = lines[i + 1];
+      if (a.t === "chords" && b && b.t === "line") {
+        const pos = [];
+        const re = /\S+/g; let m;
+        while ((m = re.exec(a.v))) pos.push({ i: m.index, c: m[0] });
+        const ly = b.v.padEnd(Math.max(b.v.length, (pos.length ? pos[pos.length - 1].i : 0) + 1), " ");
+        const segs = [];
+        if (pos.length && pos[0].i > 0) segs.push({ c: null, x: ly.slice(0, pos[0].i) });
+        pos.forEach((p, k) => {
+          const last = k + 1 === pos.length;
+          const x = ly.slice(p.i, last ? undefined : pos[k + 1].i);
+          segs.push({ c: p.c, x: last ? x.replace(/\s+$/, "") : x });
+        });
+        out.blocks.push({ t: "segs", segs });
+        i++;
+        continue;
+      }
+      out.blocks.push(a);
+    }
+    // enlève les lignes vides en double
+    out.blocks = out.blocks.filter((b, i, arr) => !(b.t === "blank" && (i === 0 || arr[i - 1].t === "blank")));
+    return out;
+  }
+  function chartTr(id) {
+    try { return (JSON.parse(safeStorageGet("jb_chart_tr") || "{}")[id]) || 0; } catch (e) { return 0; }
+  }
+  function setChartTr(id, n) {
+    let m = {};
+    try { m = JSON.parse(safeStorageGet("jb_chart_tr") || "{}"); } catch (e) { m = {}; }
+    if (n) m[id] = n; else delete m[id];
+    safeStorageSet("jb_chart_tr", JSON.stringify(m));
+  }
+  function renderChartView() {
+    const view = document.getElementById("jb-chart-view");
+    if (!view) return;
+    view.style.setProperty("--cfs", `${Number(safeStorageGet("jb_chart_fs")) || 20}px`);
+    const id = chartCurrentId;
+    const song = id ? (catalogSongs.find((s) => s.id === id) || (votes[id] ? { id, title: votes[id].title, artist: votes[id].artist } : null)) : null;
+    const ch = id ? chartCache[id] : null;
+    document.getElementById("jb-chart-tr").textContent = id ? String(chartTr(id)) : "0";
+    if (!id) {
+      view.innerHTML = `<p class="jb-chart-empty">${escapeHtml(at("Touche une chanson dans « Choix du public », ou cherche une partition ci-dessus.", "Tap a song in “Crowd picks”, or search for a chart above."))}<br><br>${escapeHtml(at("Pour importer tes partitions OnSong : bouton ⇪ (fichiers .onsong / ChordPro / texte).", "To import your OnSong charts: ⇪ button (.onsong / ChordPro / text files)."))}</p>`;
+      return;
+    }
+    if (!ch) {
+      const t = song ? song.title : "";
+      view.innerHTML = `<div class="jb-chart-head"><div><div class="jb-chart-artist">${escapeHtml(song?.artist || "")}</div><div class="jb-chart-title">${escapeHtml(t)}</div></div></div>
+        <p class="jb-chart-empty">${escapeHtml(at("Pas encore de partition pour cette chanson.", "No chart for this song yet."))}<br>
+        <a href="${onsongHref(id, t)}">${escapeHtml(at("Ouvrir dans OnSong", "Open in OnSong"))}</a> · ${escapeHtml(at("ou ✎ pour la coller ici.", "or ✎ to paste it here."))}</p>`;
+      return;
+    }
+    const p = parseChart(ch.content);
+    const semis = chartTr(id);
+    const baseKey = p.key || "";
+    // dièses ou bémols selon la nouvelle tonalité (F, Bb, Eb… en bémols) ; sans tonalité : bémols en descendant
+    const flats = baseKey ? CHART_FLAT_KEYS.has(chartTransposeChord(baseKey, semis, true)) : semis < 0;
+    const keyShown = baseKey ? chartTransposeChord(baseKey, semis, flats) : "";
+    const tc = (c) => escapeHtml(chartTransposeChord(c, semis, flats));
+    const html = [];
+    html.push(`<div class="jb-chart-head"><div><div class="jb-chart-artist">${escapeHtml(p.artist || song?.artist || ch.artist || "")}</div><div class="jb-chart-title">${escapeHtml(p.title || song?.title || ch.title || "")}</div></div>${keyShown ? `<div class="jb-chart-key">Key of ${escapeHtml(keyShown)}${p.capo ? ` · Capo ${escapeHtml(p.capo)}` : ""}</div>` : ""}</div>`);
+    p.blocks.forEach((b) => {
+      if (b.t === "blank") html.push(`<div class="jb-chart-line">&nbsp;</div>`);
+      else if (b.t === "sec") html.push(`<div class="jb-chart-sec">${escapeHtml(b.v)}</div>`);
+      else if (b.t === "comment") html.push(`<div class="jb-chart-line jb-chart-comment">${escapeHtml(b.v)}</div>`);
+      else if (b.t === "chords") html.push(`<div class="jb-chart-line jb-chords-only">${b.v.replace(/\S+/g, (t) => CHART_CHORD_RE.test(t) ? tc(t) : escapeHtml(t))}</div>`);
+      else if (b.t === "segs") html.push(`<div class="jb-chart-line">${b.segs.map((s) => `<span class="jb-cseg"><b>${s.c ? tc(s.c) : ""}</b><span>${escapeHtml(s.x || "") || (s.c ? " " : "")}</span></span>`).join("")}</div>`);
+      else html.push(`<div class="jb-chart-line">${escapeHtml(b.v)}</div>`);
+    });
+    view.innerHTML = html.join("");
+  }
+  async function openChart(id) {
+    chartCurrentId = id;
+    stopChartScroll();
+    document.getElementById("jb-chart-editor").hidden = true;
+    document.getElementById("jb-chart-body").hidden = false;
+    document.getElementById("jb-chart-body").scrollTop = 0;
+    if (id && chartCache[id] === undefined && db) {
+      try {
+        const snap = await getDoc(doc(db, "charts", id));
+        chartCache[id] = snap.exists() ? snap.data() : null;
+      } catch (e) { console.warn("chart", e && e.code); chartCache[id] = null; }
+    }
+    if (chartCurrentId === id) renderChartView();
+  }
+  async function loadAllCharts() {
+    if (chartAllLoaded || !db) return;
+    try {
+      const snap = await getDocs(collection(db, "charts"));
+      snap.forEach((d) => { chartCache[d.id] = d.data(); });
+      chartAllLoaded = true;
+    } catch (e) { console.warn("charts", e && e.code); }
+  }
+  function chartStatus(msg) {
+    const el = document.getElementById("jb-chart-status");
+    el.hidden = !msg; el.textContent = msg || "";
+  }
+  // défilement automatique (vitesse 1 à 10)
+  function chartSpeed() { return Math.min(10, Math.max(1, Number(safeStorageGet("jb_chart_speed")) || 3)); }
+  function stopChartScroll() {
+    chartScrollOn = false; cancelAnimationFrame(chartScrollRaf);
+    const b = document.getElementById("jb-chart-play"); if (b) { b.textContent = "▶"; b.classList.remove("jb-on"); }
+  }
+  function startChartScroll() {
+    chartScrollOn = true; chartScrollAcc = 0; chartScrollLast = performance.now();
+    const b = document.getElementById("jb-chart-play"); b.textContent = "⏸"; b.classList.add("jb-on");
+    const body = document.getElementById("jb-chart-body");
+    const step = (now) => {
+      if (!chartScrollOn) return;
+      chartScrollAcc += (now - chartScrollLast) / 1000 * chartSpeed() * 9; // px par seconde
+      chartScrollLast = now;
+      if (chartScrollAcc >= 1) { const n = Math.floor(chartScrollAcc); body.scrollTop += n; chartScrollAcc -= n; }
+      if (body.scrollTop + body.clientHeight >= body.scrollHeight - 1) { stopChartScroll(); return; }
+      chartScrollRaf = requestAnimationFrame(step);
+    };
+    chartScrollRaf = requestAnimationFrame(step);
+  }
+  // recherche dans le répertoire (les chansons qui ont une partition sont en vert)
+  function renderChartResults() {
+    const input = document.getElementById("jb-chart-search");
+    const box = document.getElementById("jb-chart-results");
+    const q = searchKey(input.value);
+    if (!q) { box.hidden = true; box.innerHTML = ""; return; }
+    const found = catalogSongs.filter((s) => matchesSearch(s, q)).slice(0, 40);
+    box.innerHTML = found.length ? found.map((s) => `<button type="button" data-chart-open="${escapeHtml(s.id)}" class="${chartCache[s.id] ? "jb-has-chart" : ""}"><b>${escapeHtml(s.title)}</b><small>${escapeHtml(s.artist || "")}${chartCache[s.id] ? " ✓" : ""}</small></button>`).join("")
+      : `<button type="button" disabled>${escapeHtml(at("Aucune chanson", "No song"))}</button>`;
+    box.hidden = false;
+  }
+  // import des fichiers exportés d'OnSong (.onsong / ChordPro / texte) : associés aux chansons du répertoire par le titre
+  async function importChartFiles(files) {
+    if (!db || !isAdmin) return;
+    const byTitle = new Map();
+    catalogSongs.forEach((s) => { const k = searchKey(s.title); if (!byTitle.has(k)) byTitle.set(k, []); byTitle.get(k).push(s); });
+    const ok = [], miss = [];
+    for (const f of files) {
+      let text = "";
+      try { text = await f.text(); } catch (e) { miss.push(f.name); continue; }
+      const p = parseChart(text);
+      const fromName = f.name.replace(/\.[^.]+$/, "");
+      const title = p.title || fromName.split(" - ")[0];
+      const artist = p.artist || (fromName.includes(" - ") ? fromName.split(" - ").slice(1).join(" - ") : "");
+      let list = byTitle.get(searchKey(title)) || [];
+      if (list.length > 1 && artist) list = list.filter((s) => searchKey(s.artist || "") === searchKey(artist)).concat(list).slice(0, 1);
+      const song = list[0];
+      if (!song) { miss.push(`${title}${artist ? " — " + artist : ""}`); continue; }
+      ok.push({ song, text });
+    }
+    let saved = 0;
+    for (let i = 0; i < ok.length; i += 300) {
+      const batch = writeBatch(db);
+      ok.slice(i, i + 300).forEach(({ song, text }) => batch.set(doc(db, "charts", song.id), { title: song.title, artist: song.artist || "", content: text.slice(0, 60000), updatedAt: serverTimestamp() }));
+      try { await batch.commit(); saved += Math.min(300, ok.length - i); } catch (e) {
+        chartStatus(at(`Erreur d'enregistrement (${e && e.code}). Les règles Firestore des partitions sont-elles déployées ?`, `Save error (${e && e.code}). Are the chart Firestore rules deployed?`));
+        return;
+      }
+    }
+    ok.forEach(({ song, text }) => { chartCache[song.id] = { title: song.title, artist: song.artist || "", content: text }; });
+    chartStatus(at(`${saved} partition(s) importée(s).`, `${saved} chart(s) imported.`) + (miss.length ? "\n" + at(`${miss.length} sans chanson correspondante dans le répertoire :`, `${miss.length} with no matching song:`) + "\n• " + miss.slice(0, 60).join("\n• ") + (miss.length > 60 ? "\n…" : "") : ""));
+    renderChartView();
+  }
+  (function setupChartPane() {
+    const pane = document.getElementById("jb-chart-pane");
+    if (!pane) return;
+    const search = document.getElementById("jb-chart-search");
+    const results = document.getElementById("jb-chart-results");
+    search.addEventListener("input", renderChartResults);
+    search.addEventListener("focus", () => { loadAllCharts().then(renderChartResults); });
+    results.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-chart-open]");
+      if (!b) return;
+      search.value = ""; results.hidden = true; search.blur();
+      openChart(b.dataset.chartOpen);
+    });
+    document.addEventListener("click", (e) => { if (!e.target.closest(".jb-chart-search-wrap")) results.hidden = true; });
+    pane.querySelector(".jb-chart-tools").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-ct]");
+      if (!b) return;
+      const a = b.dataset.ct;
+      if (a === "tr-" || a === "tr+") { if (!chartCurrentId) return; setChartTr(chartCurrentId, ((chartTr(chartCurrentId) + (a === "tr+" ? 1 : -1) + 18) % 12) - 6 || 0); renderChartView(); }
+      else if (a === "fs-" || a === "fs+") { const fs = Math.min(40, Math.max(12, (Number(safeStorageGet("jb_chart_fs")) || 20) + (a === "fs+" ? 2 : -2))); safeStorageSet("jb_chart_fs", String(fs)); renderChartView(); }
+      else if (a === "scroll") { chartScrollOn ? stopChartScroll() : startChartScroll(); }
+      else if (a === "sp-" || a === "sp+") { const s = Math.min(10, Math.max(1, chartSpeed() + (a === "sp+" ? 1 : -1))); safeStorageSet("jb_chart_speed", String(s)); document.getElementById("jb-chart-speed").textContent = String(s); }
+      else if (a === "edit") {
+        if (!chartCurrentId) { chartStatus(at("Choisis d'abord une chanson.", "Pick a song first.")); return; }
+        stopChartScroll();
+        const ch = chartCache[chartCurrentId];
+        const song = catalogSongs.find((s) => s.id === chartCurrentId);
+        document.getElementById("jb-chart-text").value = ch ? ch.content : `${song ? song.title : ""}\n${song ? song.artist || "" : ""}\nKey: \n\nVerse 1:\n`;
+        document.getElementById("jb-chart-body").hidden = true;
+        document.getElementById("jb-chart-editor").hidden = false;
+      } else if (a === "import") document.getElementById("jb-chart-file").click();
+    });
+    document.getElementById("jb-chart-speed").textContent = String(chartSpeed());
+    document.getElementById("jb-chart-file").addEventListener("change", (e) => {
+      const files = [...e.target.files];
+      e.target.value = "";
+      if (files.length) { chartStatus(at(`Import de ${files.length} fichier(s)…`, `Importing ${files.length} file(s)…`)); importChartFiles(files); }
+    });
+    document.getElementById("jb-chart-cancel").addEventListener("click", () => openChart(chartCurrentId));
+    document.getElementById("jb-chart-save").addEventListener("click", async () => {
+      const id = chartCurrentId;
+      if (!id || !db) return;
+      const text = document.getElementById("jb-chart-text").value;
+      const song = catalogSongs.find((s) => s.id === id) || { title: votes[id]?.title || "", artist: votes[id]?.artist || "" };
+      try {
+        if (text.trim()) {
+          await setDoc(doc(db, "charts", id), { title: song.title, artist: song.artist || "", content: text.slice(0, 60000), updatedAt: serverTimestamp() });
+          chartCache[id] = { title: song.title, artist: song.artist || "", content: text };
+        } else {
+          await deleteDoc(doc(db, "charts", id));
+          chartCache[id] = null;
+        }
+        chartStatus("");
+        openChart(id);
+      } catch (e) {
+        chartStatus(at(`Erreur d'enregistrement (${e && e.code}). Les règles Firestore des partitions sont-elles déployées ?`, `Save error (${e && e.code}). Are the chart Firestore rules deployed?`));
+      }
+    });
+    // le défilement s'arrête si on touche la partition
+    document.getElementById("jb-chart-body").addEventListener("pointerdown", () => { if (chartScrollOn) stopChartScroll(); });
+    renderChartView();
+    // aperçu local seulement : accès pour tester l'affichage sans rien écrire dans Firestore
+    if (location.hostname === "localhost") window.__jbChart = { cache: chartCache, open: openChart, parse: parseChart };
+  })();
 
   // ---------- Interrupteur « Afficher les montants sur le site » (19 oct. 2026) ----------
   document.getElementById("jb-show-amounts-toggle").addEventListener("change", async (e) => {
