@@ -2878,13 +2878,25 @@ html[data-jb-bg="matrix"] #jb-public :is(#jb-pl-search-input, #jb-chat-input) {
     border: none; background: none; color: #8a8a96; font-size: 18px; cursor: pointer; clip-path: none; box-shadow: none;
   }
   #jb-admin .jb-chart-results {
-    position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 30; max-height: 70vh; overflow-y: auto;
-    min-width: min(440px, 90vw); -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
+    position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 30; max-height: 70vh; overflow: hidden; display: flex;
+    min-width: min(440px, 90vw);
     background: #17171c; border: 1px solid #3a3a44; border-radius: 8px; box-shadow: 0 10px 26px rgba(0, 0, 0, 0.6);
   }
   #jb-admin .jb-chart-results[hidden] { display: none; }
+  #jb-admin .jb-chart-list { position: relative; flex: 1 1 auto; min-width: 0; max-height: 70vh; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+  /* (18 déc. 2026) index # / A–Z à droite : toucher ou glisser le doigt dessus saute à la section (comme Contacts / OnSong) */
+  #jb-admin .jb-chart-index {
+    flex: 0 0 76px; display: flex; flex-direction: column; justify-content: space-between; padding: 6px 0;
+    border-left: 1px solid #2c2c34; background: #121216; touch-action: none; -webkit-user-select: none; user-select: none;
+  }
+  #jb-admin .jb-chart-index span {
+    display: block; text-align: center; font-size: min(24px, 2.9vh); font-weight: 800; line-height: 1; padding: 1px 0; margin: 0 8px;
+    color: var(--accent, #ffb84d); cursor: pointer;
+  }
+  #jb-admin .jb-chart-index span.jb-off { color: #4a4a54; }
+  #jb-admin .jb-chart-index span.jb-on { color: #17171c; background: var(--accent, #ffb84d); border-radius: 4px; }
   #jb-admin .jb-chart-results button {
-    display: flex; width: 100%; justify-content: space-between; gap: 10px; padding: 9px 12px; border: none; border-bottom: 1px solid #24242b;
+    display: flex; width: 100%; justify-content: flex-start; align-items: baseline; flex-wrap: wrap; column-gap: 10px; row-gap: 2px; padding: 9px 12px; border: none; border-bottom: 1px solid #24242b;
     background: none; color: #e8e8ee; text-align: left; font-size: 15px; cursor: pointer; clip-path: none; font-family: inherit; letter-spacing: 0; text-transform: none;
   }
   #jb-admin .jb-chart-results button small { color: #8a8a96; }
@@ -7227,7 +7239,7 @@ répertoire</button>
   // changé, ça veut dire qu'une nouvelle version a été publiée : on recharge
   // la page automatiquement pour que le client (et le tableau de bord admin)
   // ne restent jamais coincés sur une vieille copie en cache.
-  const APP_BUILD = "2026-10-22.316";
+  const APP_BUILD = "2026-10-22.317";
   (function setupAutoUpdateCheck() {
     const CHECK_INTERVAL_MS = 5 * 60 * 1000; // 5 minutes
     let checking = false;
@@ -13028,14 +13040,45 @@ répertoire</button>
     // séparateurs : « # » pour les titres qui commencent par un chiffre (ou un signe), puis une lettre par groupe (À va sous A)
     const letterOf = (t) => { const c = String(t || "").trim().charAt(0).normalize("NFD").charAt(0).toUpperCase(); return /[A-Z]/.test(c) ? c : "#"; };
     let lastLetter = null;
-    box.innerHTML = found.length ? found.map((s) => {
+    const present = new Set();
+    const rows = found.length ? found.map((s) => {
       const L = letterOf(s.title);
-      const head = L !== lastLetter ? `<div class="jb-chart-letter">${L}</div>` : "";
-      lastLetter = L;
+      const head = L !== lastLetter ? `<div class="jb-chart-letter" data-letter="${L}">${L}</div>` : "";
+      lastLetter = L; present.add(L);
       return head + `<button type="button" data-chart-open="${escapeHtml(s.id)}" class="${chartCache[s.id] ? "jb-has-chart" : ""}"><b>${escapeHtml(s.title)}</b><small>${escapeHtml(s.artist || "")}${chartCache[s.id] ? " ✓" : ""}</small></button>`;
     }).join("")
       : `<button type="button" disabled>${escapeHtml(at("Aucune chanson", "No song"))}</button>`;
+    // index à droite seulement pour une longue liste (le menu complet ou une recherche large)
+    const index = found.length > 25 ? `<div class="jb-chart-index">${CHART_INDEX_LETTERS.map((L) => `<span data-jump="${L}" class="${present.has(L) ? "" : "jb-off"}">${L}</span>`).join("")}</div>` : "";
+    const oldList = box.querySelector(".jb-chart-list");
+    const keepScroll = !box.hidden && oldList ? oldList.scrollTop : 0;
+    box.innerHTML = `<div class="jb-chart-list">${rows}</div>${index}`;
+    box.querySelector(".jb-chart-list").scrollTop = keepScroll;
     box.hidden = false;
+    chartFitResults();
+  }
+  // le menu descend jusqu'en bas de l'écran (10 px de marge), peu importe la hauteur de l'iPad / l'orientation
+  function chartFitResults() {
+    const box = document.getElementById("jb-chart-results");
+    if (!box || box.hidden) return;
+    const avail = Math.max(200, Math.floor(window.innerHeight - box.getBoundingClientRect().top - 10));
+    box.style.maxHeight = avail + "px";
+    const list = box.querySelector(".jb-chart-list");
+    if (list) list.style.maxHeight = avail + "px";
+  }
+  window.addEventListener("resize", chartFitResults);
+  const CHART_INDEX_LETTERS = ["#", ..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"];
+  // saute à la section d'une lettre (ou à la suivante qui existe, si aucune chanson ne commence par celle-là)
+  function chartJumpTo(L) {
+    const list = document.querySelector("#jb-chart-results .jb-chart-list");
+    if (!list) return;
+    const heads = [...list.querySelectorAll(".jb-chart-letter")];
+    const i = CHART_INDEX_LETTERS.indexOf(L);
+    const target = heads.find((h) => CHART_INDEX_LETTERS.indexOf(h.dataset.letter) >= i) || heads[heads.length - 1];
+    // (un en-tête collant ne donne pas sa vraie position : on se fie à la 1re chanson qui le suit)
+    const first = target && target.nextElementSibling;
+    if (first) list.scrollTop = first.offsetTop - target.offsetHeight;
+    document.querySelectorAll("#jb-chart-results .jb-chart-index span").forEach((s) => s.classList.toggle("jb-on", s.dataset.jump === L));
   }
   // import des fichiers exportés d'OnSong (.onsong / ChordPro / texte) : associés aux chansons du répertoire par le titre
   // chanson du répertoire qui correspond à une partition (titre + artiste, dans un sens ou dans l'autre)
@@ -13138,6 +13181,24 @@ répertoire</button>
       else openChart(b.dataset.chartOpen);
     });
     document.addEventListener("click", (e) => { if (!e.target.closest(".jb-chart-search-wrap")) results.hidden = true; });
+    // index # / A–Z : on touche une lettre, ou on glisse le doigt de haut en bas pour défiler de section en section
+    let indexDrag = false;
+    const jumpAt = (e) => {
+      const el = document.elementFromPoint(e.clientX, e.clientY);
+      const s = el && el.closest && el.closest("[data-jump]");
+      if (s) chartJumpTo(s.dataset.jump);
+    };
+    results.addEventListener("pointerdown", (e) => {
+      if (!e.target.closest(".jb-chart-index")) return;
+      e.preventDefault();
+      indexDrag = true;
+      try { e.target.releasePointerCapture && e.target.releasePointerCapture(e.pointerId); } catch (err) {}
+      jumpAt(e);
+    });
+    results.addEventListener("pointermove", (e) => { if (indexDrag) { e.preventDefault(); jumpAt(e); } });
+    const endDrag = () => { indexDrag = false; };
+    window.addEventListener("pointerup", endDrag);
+    window.addEventListener("pointercancel", endDrag);
     pane.querySelector(".jb-chart-tools").addEventListener("click", (e) => {
       const b = e.target.closest("[data-ct]");
       if (!b) return;
