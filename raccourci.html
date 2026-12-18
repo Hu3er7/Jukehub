@@ -35,7 +35,8 @@
     <li>Touche le nom en haut → <span class="ui">Rename</span> → écris <b>Ajouter à Mon Répertoire</b>.</li>
     <li>Dans la recherche d'actions, tape <b>JavaScript</b> et ajoute <span class="ui">Run JavaScript on Web Page</span>.</li>
     <li>Touche le texte du script dans cette action, efface tout et <b>colle</b> le script copié.</li>
-    <li>Ajoute l'action <span class="ui">Open URLs</span> : elle doit utiliser <span class="ui">JavaScript Result</span>.</li>
+    <li>N'ajoute <b>pas</b> d'action <span class="ui">Open URLs</span> : le script ouvre Mon Répertoire lui-même, dans l'onglet Safari
+      (l'adresse contient toute la partition, trop longue pour « Open URLs »). Si tu en as déjà une, supprime-la avec le <span class="ui">ⓧ</span>.</li>
     <li>Touche <span class="ui">ⓘ</span> (ou le nom en haut) → active <span class="ui">Show in Share Sheet</span>.
       En haut du raccourci, règle « Receive » sur <span class="ui">Safari web pages</span> seulement.</li>
     <li>Touche <span class="ui">Done</span>.</li>
@@ -59,8 +60,9 @@
 </main>
 <script>
   // Script du raccourci : lit la partition de la page Ultimate Guitar ouverte dans Safari
-  // (données « js-store » de la page ; sinon le texte <pre>), puis renvoie l'adresse
-  // https://monrepertoire.ca/#chart-import=… que l'action « Open URLs » ouvre.
+  // (données « js-store » de la page ; sinon le texte <pre>), puis ouvre lui-même, dans l'onglet
+  // Safari, https://monrepertoire.ca/#chart-import=… (18 déc. 2026 : l'action « Open URLs » de
+  // Raccourcis refusait cette adresse de ~10 000 caractères : « No URL Specified »).
   const SCRIPT = `var r = { title: "", artist: "", key: "", content: "", url: location.href };
 try {
   var d = JSON.parse(document.querySelector(".js-store").getAttribute("data-content")).store.page.data;
@@ -75,9 +77,11 @@ if (!r.content) {
   var m = /^(.*?)\\s+(?:CHORDS|TABS?|UKULELE CHORDS)\\b.*?\\bby\\s+(.+?)\\s+@/i.exec(document.title);
   if (m) { r.title = r.title || m[1]; r.artist = r.artist || m[2]; }
 }
-completion(r.content
+var go = r.content
   ? "https://monrepertoire.ca/#chart-import=" + encodeURIComponent(JSON.stringify(r))
-  : "https://monrepertoire.ca/#admin");`;
+  : "https://monrepertoire.ca/#admin";
+location.href = go;
+completion("ok");`;
   const ta = document.getElementById("code");
   ta.value = SCRIPT;
   document.getElementById("copy").addEventListener("click", async (e) => {
