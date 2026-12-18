@@ -2889,6 +2889,9 @@ html[data-jb-bg="matrix"] #jb-public :is(#jb-pl-search-input, #jb-chat-input) {
     color: #e8e8ee; font-size: 16px; font-weight: 700; cursor: pointer; clip-path: none; font-family: inherit; letter-spacing: 0; text-transform: none;
   }
   #jb-admin .jb-chart-tools button.jb-on { background: #7cff9b; color: #0d0d10; border-color: #7cff9b; }
+  /* 📋 qui clignote : une partition copiée par le raccourci iPad attend d'être collée */
+  #jb-admin .jb-chart-tools button.jb-pulse { border-color: #ffd23f; animation: jbChartPulse 1s ease-in-out infinite alternate; }
+  @keyframes jbChartPulse { from { box-shadow: 0 0 0 0 rgba(255, 210, 63, 0); } to { box-shadow: 0 0 12px 3px rgba(255, 210, 63, 0.85); } }
   #jb-admin .jb-chart-tr { min-width: 22px; text-align: center; color: #ffd23f; font-weight: 700; font-variant-numeric: tabular-nums; }
   #jb-admin .jb-chart-sep { width: 1px; height: 22px; background: #3a3a44; margin: 0 4px; }
   #jb-admin .jb-chart-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 18px 22px 40vh; }
@@ -6644,6 +6647,7 @@ html[data-jb-bg="matrix"] #jb-public .jb-style-heading-row h2 { font-size: 18.4p
           <button type="button" data-ct="sp+" title="Plus vite">+</button>
           <span class="jb-chart-sep"></span>
           <button type="button" data-ct="edit" title="Modifier / coller la partition">✎</button>
+          <button type="button" data-ct="paste" id="jb-chart-paste" title="Coller la partition copiée par le raccourci « Ajouter à Mon Répertoire »">📋</button>
           <button type="button" data-ct="import" title="Importer des fichiers exportés d'OnSong">⇪</button>
           <input type="file" id="jb-chart-file" multiple hidden accept=".onsong,.chordpro,.cho,.crd,.pro,.chopro,.txt,.json,text/plain,application/json" />
         </div>
@@ -7212,7 +7216,7 @@ répertoire</button>
   // changé, ça veut dire qu'une nouvelle version a été publiée : on recharge
   // la page automatiquement pour que le client (et le tableau de bord admin)
   // ne restent jamais coincés sur une vieille copie en cache.
-  const APP_BUILD = "2026-10-22.312";
+  const APP_BUILD = "2026-10-22.313";
   (function setupAutoUpdateCheck() {
     const CHECK_INTERVAL_MS = 5 * 60 * 1000; // 5 minutes
     let checking = false;
@@ -10648,6 +10652,13 @@ répertoire</button>
   // côté (sessionStorage) et on passe à la route admin ; elle s'ouvre dans l'éditeur des partitions une fois
   // Hubert connecté (showPendingChart). Rien n'est enregistré sans qu'il touche « Enregistrer ».
   (function captureChartImport() {
+    // « #chart-paste » : le raccourci a copié la partition dans le presse-papiers (une très longue adresse
+    // « #chart-import=… » est refusée par l'iPad) → bouton 📋 qui clignote dans la section Partitions
+    if (location.hash === "#chart-paste") {
+      try { sessionStorage.setItem("jb_chart_paste_hint", "1"); } catch (e) {}
+      history.replaceState(null, "", location.pathname + location.search + "#admin");
+      return;
+    }
     const m = /^#chart-import=([\s\S]*)$/.exec(location.hash);
     if (!m) return;
     try {
@@ -12921,8 +12932,42 @@ répertoire</button>
       + (chartCache[id] ? "\n" + at("Elle remplacera la partition actuelle.", "It will replace the current chart.") : ""));
   }
   var chartPendingShown = false; // une seule fois par chargement (le catalogue peut renvoyer plusieurs instantanés)
+  function chartPasteHint() { try { return sessionStorage.getItem("jb_chart_paste_hint") === "1"; } catch (e) { return false; } }
+  function chartSetPasteHint(on) {
+    try { if (on) sessionStorage.setItem("jb_chart_paste_hint", "1"); else sessionStorage.removeItem("jb_chart_paste_hint"); } catch (e) {}
+    const b = document.getElementById("jb-chart-paste");
+    if (b) b.classList.toggle("jb-pulse", !!on);
+  }
+  // 📋 : lit la partition copiée par le raccourci (JSON {title, artist, key, content}) ; Safari demande « Coller »
+  async function chartPasteFromClipboard() {
+    let txt = "";
+    try { txt = await navigator.clipboard.readText(); } catch (e) {
+      chartStatus(at("Impossible de lire le presse-papiers. Touche 📋 puis « Coller » (Paste) quand l'iPad le demande.", "Can't read the clipboard. Tap 📋 then “Paste” when the iPad asks."));
+      return;
+    }
+    let d = null;
+    try { d = JSON.parse(txt); } catch (e) { d = null; }
+    if (!d || typeof d.content !== "string" || !d.content.trim()) {
+      chartStatus(at("Le presse-papiers ne contient pas de partition du raccourci. Refais « Ajouter à Mon Répertoire » depuis Safari sur Ultimate Guitar.", "The clipboard has no chart from the shortcut. Run “Ajouter à Mon Répertoire” again from Safari on Ultimate Guitar."));
+      return;
+    }
+    try {
+      sessionStorage.setItem("jb_chart_pending", JSON.stringify({
+        title: String(d.title || "").slice(0, 200), artist: String(d.artist || "").slice(0, 200),
+        key: String(d.key || "").slice(0, 12), content: d.content.slice(0, 60000),
+      }));
+    } catch (e) {}
+    chartSetPasteHint(false);
+    chartPendingShown = false;
+    showPendingChart();
+  }
   async function showPendingChart() {
     const p = chartPending();
+    if (!p && chartPasteHint() && isAdmin) {
+      chartSetPasteHint(true);
+      chartStatus(at("Partition copiée par le raccourci : touche 📋 (qui clignote) puis « Coller ».", "Chart copied by the shortcut: tap 📋 (blinking) then “Paste”."));
+      return;
+    }
     if (!p || !isAdmin || !catalogSongs.length || chartPendingShown) return;
     chartPendingShown = true;
     const { song } = chartMatchSong("", "", { title: p.title, artist: p.artist });
@@ -13074,7 +13119,8 @@ répertoire</button>
         document.getElementById("jb-chart-text").value = ch ? ch.content : `${song ? song.title : ""}\n${song ? song.artist || "" : ""}\nKey: \n\nVerse 1:\n`;
         document.getElementById("jb-chart-body").hidden = true;
         document.getElementById("jb-chart-editor").hidden = false;
-      } else if (a === "import") document.getElementById("jb-chart-file").click();
+      } else if (a === "paste") chartPasteFromClipboard();
+      else if (a === "import") document.getElementById("jb-chart-file").click();
     });
     document.getElementById("jb-chart-speed").textContent = String(chartSpeed());
     document.getElementById("jb-chart-file").addEventListener("change", (e) => {

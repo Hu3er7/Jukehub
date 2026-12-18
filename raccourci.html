@@ -35,8 +35,9 @@
     <li>Touche le nom en haut → <span class="ui">Rename</span> → écris <b>Ajouter à Mon Répertoire</b>.</li>
     <li>Dans la recherche d'actions, tape <b>JavaScript</b> et ajoute <span class="ui">Run JavaScript on Web Page</span>.</li>
     <li>Touche le texte du script dans cette action, efface tout et <b>colle</b> le script copié.</li>
-    <li>N'ajoute <b>pas</b> d'action <span class="ui">Open URLs</span> : le script ouvre Mon Répertoire lui-même, dans l'onglet Safari
-      (l'adresse contient toute la partition, trop longue pour « Open URLs »). Si tu en as déjà une, supprime-la avec le <span class="ui">ⓧ</span>.</li>
+    <li>Ajoute l'action <span class="ui">Copy to Clipboard</span> : elle doit copier <span class="ui">JavaScript Result</span>.</li>
+    <li>Ajoute l'action <span class="ui">Open URLs</span>, touche <span class="ui">URL</span> et écris exactement :
+      <b>https://monrepertoire.ca/#chart-paste</b></li>
     <li>Touche <span class="ui">ⓘ</span> (ou le nom en haut) → active <span class="ui">Show in Share Sheet</span>.
       En haut du raccourci, règle « Receive » sur <span class="ui">Safari web pages</span> seulement.</li>
     <li>Touche <span class="ui">Done</span>.</li>
@@ -53,6 +54,7 @@
     <li>Ouvre la partition sur Ultimate Guitar <b>dans Safari</b> (pas dans l'app Ultimate Guitar ni dans Chrome).</li>
     <li>Partager → <span class="ui">Ajouter à Mon Répertoire</span>.</li>
     <li>Mon Répertoire s'ouvre (connecte-toi en admin si on te le demande), iPad à l'horizontale.</li>
+    <li>Dans la section Partitions, le bouton <b>📋</b> clignote : touche-le, puis <span class="ui">Paste</span> (Coller) quand l'iPad le demande.</li>
     <li>La partition apparaît dans l'éditeur, associée à la chanson du répertoire. Vérifie et touche <b>Enregistrer</b>.
       Si la chanson n'est pas trouvée, cherche-la dans la barre des partitions : elle s'ouvrira prête à enregistrer.</li>
   </ol>
@@ -60,9 +62,10 @@
 </main>
 <script>
   // Script du raccourci : lit la partition de la page Ultimate Guitar ouverte dans Safari
-  // (données « js-store » de la page ; sinon le texte <pre>), puis ouvre lui-même, dans l'onglet
-  // Safari, https://monrepertoire.ca/#chart-import=… (18 déc. 2026 : l'action « Open URLs » de
-  // Raccourcis refusait cette adresse de ~10 000 caractères : « No URL Specified »).
+  // (données « js-store » de la page ; sinon le texte <pre>) et la renvoie en JSON. Le raccourci la
+  // copie dans le presse-papiers puis ouvre https://monrepertoire.ca/#chart-paste (bouton 📋 du site).
+  // (18 déc. 2026 : une adresse « #chart-import=… » de ~10 000 caractères était refusée par « Open URLs »,
+  // et le script ne peut pas changer lui-même la page de Safari.)
   const SCRIPT = `var r = { title: "", artist: "", key: "", content: "", url: location.href };
 try {
   var d = JSON.parse(document.querySelector(".js-store").getAttribute("data-content")).store.page.data;
@@ -76,12 +79,10 @@ if (!r.content) {
   if (pre) r.content = pre.innerText;
   var m = /^(.*?)\\s+(?:CHORDS|TABS?|UKULELE CHORDS)\\b.*?\\bby\\s+(.+?)\\s+@/i.exec(document.title);
   if (m) { r.title = r.title || m[1]; r.artist = r.artist || m[2]; }
+  var m2 = /^(.+?)\\s+-\\s+(.+?)\\s+\\((?:Chords|Tabs?|Ukulele)/i.exec(document.title);
+  if (m2) { r.artist = r.artist || m2[1]; r.title = r.title || m2[2]; }
 }
-var go = r.content
-  ? "https://monrepertoire.ca/#chart-import=" + encodeURIComponent(JSON.stringify(r))
-  : "https://monrepertoire.ca/#admin";
-location.href = go;
-completion("ok");`;
+completion(JSON.stringify(r));`;
   const ta = document.getElementById("code");
   ta.value = SCRIPT;
   document.getElementById("copy").addEventListener("click", async (e) => {
