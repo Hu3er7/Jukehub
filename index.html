@@ -2871,9 +2871,15 @@ html[data-jb-bg="matrix"] #jb-public :is(#jb-pl-search-input, #jb-chat-input) {
   #jb-admin #jb-chart-search {
     width: 100%; box-sizing: border-box; margin: 0; padding: 8px 10px; font-size: 16px; border-radius: 8px;
     background: #0d0d10; color: #e8e8ee; border: 1px solid #3a3a44; font-family: inherit; clip-path: none;
+    padding-right: 40px;
+  }
+  #jb-admin .jb-chart-list-toggle {
+    position: absolute; right: 2px; top: 50%; transform: translateY(-50%); width: 36px; height: 32px; margin: 0; padding: 0;
+    border: none; background: none; color: #8a8a96; font-size: 18px; cursor: pointer; clip-path: none; box-shadow: none;
   }
   #jb-admin .jb-chart-results {
-    position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 30; max-height: 55vh; overflow-y: auto;
+    position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 30; max-height: 70vh; overflow-y: auto;
+    min-width: min(440px, 90vw); -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
     background: #17171c; border: 1px solid #3a3a44; border-radius: 8px; box-shadow: 0 10px 26px rgba(0, 0, 0, 0.6);
   }
   #jb-admin .jb-chart-results[hidden] { display: none; }
@@ -6631,6 +6637,7 @@ html[data-jb-bg="matrix"] #jb-public .jb-style-heading-row h2 { font-size: 18.4p
       <div class="jb-chart-bar">
         <div class="jb-chart-search-wrap">
           <input id="jb-chart-search" type="text" autocomplete="off" placeholder="🔍 Partition…" />
+          <button type="button" id="jb-chart-list-toggle" class="jb-chart-list-toggle" aria-label="Liste des chansons">▾</button>
           <div id="jb-chart-results" class="jb-chart-results" hidden></div>
         </div>
         <div class="jb-chart-tools">
@@ -7216,7 +7223,7 @@ répertoire</button>
   // changé, ça veut dire qu'une nouvelle version a été publiée : on recharge
   // la page automatiquement pour que le client (et le tableau de bord admin)
   // ne restent jamais coincés sur une vieille copie en cache.
-  const APP_BUILD = "2026-10-22.314";
+  const APP_BUILD = "2026-10-22.315";
   (function setupAutoUpdateCheck() {
     const CHECK_INTERVAL_MS = 5 * 60 * 1000; // 5 minutes
     let checking = false;
@@ -13011,8 +13018,9 @@ répertoire</button>
     const input = document.getElementById("jb-chart-search");
     const box = document.getElementById("jb-chart-results");
     const q = searchKey(input.value);
-    if (!q) { box.hidden = true; box.innerHTML = ""; return; }
-    const found = catalogSongs.filter((s) => matchesSearch(s, q)).slice(0, 40);
+    // (18 déc. 2026) champ vide = menu déroulant de tout le répertoire en ordre alphabétique (comme la bibliothèque d'OnSong)
+    const found = (q ? catalogSongs.filter((s) => matchesSearch(s, q)) : catalogSongs.slice())
+      .sort((a, b) => String(a.title || "").localeCompare(String(b.title || ""), "fr", { sensitivity: "base" }));
     box.innerHTML = found.length ? found.map((s) => `<button type="button" data-chart-open="${escapeHtml(s.id)}" class="${chartCache[s.id] ? "jb-has-chart" : ""}"><b>${escapeHtml(s.title)}</b><small>${escapeHtml(s.artist || "")}${chartCache[s.id] ? " ✓" : ""}</small></button>`).join("")
       : `<button type="button" disabled>${escapeHtml(at("Aucune chanson", "No song"))}</button>`;
     box.hidden = false;
@@ -13104,7 +13112,11 @@ répertoire</button>
     const search = document.getElementById("jb-chart-search");
     const results = document.getElementById("jb-chart-results");
     search.addEventListener("input", renderChartResults);
-    search.addEventListener("focus", () => { loadAllCharts().then(renderChartResults); });
+    search.addEventListener("focus", () => { renderChartResults(); loadAllCharts().then(renderChartResults); });
+    document.getElementById("jb-chart-list-toggle").addEventListener("click", () => {
+      if (!results.hidden) { results.hidden = true; return; }
+      renderChartResults(); loadAllCharts().then(renderChartResults);
+    });
     results.addEventListener("click", (e) => {
       const b = e.target.closest("[data-chart-open]");
       if (!b) return;
