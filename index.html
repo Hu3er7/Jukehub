@@ -2928,6 +2928,12 @@ html[data-jb-bg="matrix"] #jb-public :is(#jb-pl-search-input, #jb-chat-input) {
     flex: 0 0 44px; width: 44px; justify-content: center; align-items: center; padding: 0; border-bottom: none;
     color: var(--accent, #ffb84d); font-size: 22px; font-weight: 800;
   }
+  #jb-admin .jb-chart-drag {
+    flex: 0 0 52px; display: flex; align-items: center; justify-content: center; color: #8a8a96; font-size: 26px; font-weight: 800;
+    cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+  }
+  #jb-admin .jb-chart-row.jb-dragging { background: rgba(255, 184, 77, 0.16); outline: 1px solid #ffb84d; position: relative; z-index: 2; }
+  #jb-admin .jb-chart-row.jb-dragging .jb-chart-drag { color: #ffb84d; cursor: grabbing; }
   #jb-admin .jb-chart-num { flex: 0 0 28px; align-self: center; text-align: right; color: #8a8a96; font-size: 13px; font-variant-numeric: tabular-nums; }
   #jb-admin .jb-chart-pl-empty { margin: 0; padding: 18px 14px; color: #8a8a96; font-size: 15px; }
   #jb-admin .jb-chart-pls {
@@ -7336,7 +7342,7 @@ répertoire</button>
   // changé, ça veut dire qu'une nouvelle version a été publiée : on recharge
   // la page automatiquement pour que le client (et le tableau de bord admin)
   // ne restent jamais coincés sur une vieille copie en cache.
-  const APP_BUILD = "2026-10-22.324";
+  const APP_BUILD = "2026-10-22.325";
   (function setupAutoUpdateCheck() {
     const CHECK_INTERVAL_MS = 5 * 60 * 1000; // 5 minutes
     let checking = false;
@@ -13255,7 +13261,7 @@ répertoire</button>
   // ---------- Playlists 1 à 10 (18 déc. 2026, Hubert) ----------
   // Rangées dans le document « charts/__playlists » (admin seulement, comme les partitions) :
   // { lists: { "1": [id de chanson, …], …, "10": [...] } }, dans l'ordre où les chansons ont été ajoutées.
-  const CHART_PLAYLIST_COUNT = 10;
+  const CHART_PLAYLIST_COUNT = 5; // (19 déc. 2026, Hubert) 5 playlists au lieu de 10
   const CHART_PLAYLIST_DOC = "__playlists";
   let chartPlaylists = null;       // { "1": [...], … } une fois lu
   let chartActivePlaylist = null;  // "1".."10" quand le menu montre une playlist, sinon null (toutes les chansons)
@@ -13275,10 +13281,50 @@ répertoire</button>
     if (i >= 0) list.splice(i, 1); else list.push(id);
     chartPlaylists = { ...chartPlaylists, [n]: list };
     renderChartResults();
-    try { await setDoc(doc(db, "charts", CHART_PLAYLIST_DOC), { lists: chartPlaylists, updatedAt: serverTimestamp() }); }
-    catch (e) { console.warn("playlists", e && e.code); chartStatus(at(`Playlist non enregistrée (${e && e.code}).`, `Playlist not saved (${e && e.code}).`)); }
+    await chartSavePlaylists();
     return i < 0;
   }
+  async function chartSavePlaylists() {
+    try { await setDoc(doc(db, "charts", CHART_PLAYLIST_DOC), { lists: chartPlaylists, updatedAt: serverTimestamp() }); }
+    catch (e) { console.warn("playlists", e && e.code); chartStatus(at(`Playlist non enregistrée (${e && e.code}).`, `Playlist not saved (${e && e.code}).`)); }
+  }
+  // (19 déc. 2026) déplacer une chanson dans une playlist : glisser la poignée ≡ au bout de la ligne
+  // (seulement dans une playlist, et sans recherche en cours, pour que l'ordre affiché soit l'ordre complet)
+  (function setupChartPlaylistDrag() {
+    let drag = null;
+    document.addEventListener("pointerdown", (e) => {
+      const h = e.target.closest && e.target.closest("#jb-chart-results [data-pl-drag]");
+      if (!h || !chartActivePlaylist) return;
+      e.preventDefault(); e.stopPropagation();
+      const row = h.closest(".jb-chart-row"), list = row.closest(".jb-chart-list");
+      try { h.setPointerCapture(e.pointerId); } catch (err) {}
+      drag = { row, list, id: e.pointerId, pl: chartActivePlaylist };
+      row.classList.add("jb-dragging");
+    });
+    document.addEventListener("pointermove", (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const { row, list } = drag;
+      // la liste défile toute seule quand le doigt approche du haut ou du bas
+      const lr = list.getBoundingClientRect();
+      if (e.clientY < lr.top + 40) list.scrollTop -= 10; else if (e.clientY > lr.bottom - 40) list.scrollTop += 10;
+      const rows = [...list.querySelectorAll(".jb-chart-row")].filter((r) => r !== row);
+      const before = rows.find((r) => { const b = r.getBoundingClientRect(); return e.clientY < b.top + b.height / 2; });
+      if (before) { if (row.nextElementSibling !== before) list.insertBefore(row, before); }
+      else if (rows.length && list.lastElementChild !== row) list.appendChild(row);
+    });
+    const end = (e) => {
+      if (!drag || (e && e.pointerId !== drag.id)) return;
+      const { row, list, pl } = drag;
+      drag = null;
+      row.classList.remove("jb-dragging");
+      const order = [...list.querySelectorAll(".jb-chart-row")].map((r) => r.dataset.rowId);
+      list.querySelectorAll(".jb-chart-num").forEach((n, k) => { n.textContent = String(k + 1); });
+      if (order.join("|") === chartPlaylist(pl).join("|")) return;
+      chartPlaylists = { ...chartPlaylists, [pl]: order };
+      chartSavePlaylists();
+    };
+    ["pointerup", "pointercancel"].forEach((t) => document.addEventListener(t, end));
+  })();
   // fenêtre « Dans quelle playlist ? » ouverte par le + devant une chanson (✓ = déjà dedans ; toucher retire)
   function chartShowPlaylistPicker(id) {
     const box = document.getElementById("jb-chart-results");
@@ -13317,9 +13363,10 @@ répertoire</button>
     const letterOf = (t) => { const c = String(t || "").trim().charAt(0).normalize("NFD").charAt(0).toUpperCase(); return /[A-Z]/.test(c) ? c : "#"; };
     let lastLetter = null;
     const present = new Set();
-    const row = (s, k) => `<div class="jb-chart-row">${pl
+    const handle = (s) => (pl && !q ? `<span class="jb-chart-drag" data-pl-drag="${escapeHtml(s.id)}" title="${escapeHtml(at("Glisser pour déplacer", "Drag to move"))}">≡</span>` : "");
+    const row = (s, k) => `<div class="jb-chart-row" data-row-id="${escapeHtml(s.id)}">${pl
         ? `<span class="jb-chart-num">${k + 1}</span><button type="button" class="jb-chart-add" data-pl-remove="${escapeHtml(s.id)}" title="${escapeHtml(at("Retirer de la playlist", "Remove from playlist"))}">✕</button>`
-        : `<button type="button" class="jb-chart-add" data-pl-add="${escapeHtml(s.id)}" title="${escapeHtml(at("Ajouter à une playlist", "Add to a playlist"))}">+</button>`}<button type="button" data-chart-open="${escapeHtml(s.id)}" class="${chartCache[s.id] ? "jb-has-chart" : ""}"><b>${escapeHtml(s.title)}</b><small>${escapeHtml(s.artist || "")}${chartCache[s.id] ? " ✓" : ""}</small></button></div>`;
+        : `<button type="button" class="jb-chart-add" data-pl-add="${escapeHtml(s.id)}" title="${escapeHtml(at("Ajouter à une playlist", "Add to a playlist"))}">+</button>`}<button type="button" data-chart-open="${escapeHtml(s.id)}" class="${chartCache[s.id] ? "jb-has-chart" : ""}"><b>${escapeHtml(s.title)}</b><small>${escapeHtml(s.artist || "")}${chartCache[s.id] ? " ✓" : ""}</small></button>${handle(s)}</div>`;
     const rows = (pl ? `<div class="jb-chart-letter jb-chart-pl-head">${escapeHtml(at("Playlist", "Playlist"))} ${pl} · ${found.length} ${escapeHtml(at(found.length > 1 ? "chansons" : "chanson", found.length > 1 ? "songs" : "song"))}</div>` : "")
       + (found.length ? found.map((s, k) => {
         if (pl) return row(s, k);
