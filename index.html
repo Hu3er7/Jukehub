@@ -1846,6 +1846,10 @@ html[data-jb-bg="matrix"] #jb-public :is(#jb-pl-search-input, #jb-chat-input) {
     background-repeat: no-repeat; background-origin: border-box;
   }
   #jb-admin .jb-btn-ghost { background: transparent; color: var(--accent); border: 1px solid var(--accent); }
+  /* correction titre / artiste dans « Mon répertoire » (19 déc. 2026) */
+  #jb-admin .jb-admin-editing input { width: 100%; box-sizing: border-box; font-size: 16px; }
+  #jb-admin .jb-admin-edit-actions { display: flex; gap: 8px; }
+  #jb-admin .jb-admin-edit-actions button { flex: 1 1 0; }
   #jb-admin .jb-mark-played-btn { background: var(--accent); color: #080701; }
   #jb-admin .jb-mark-played-btn.jb-mark-played-armed { background: #fffaa8; color: #080701; }
   @keyframes jb-mark-played-pulse {
@@ -7342,7 +7346,7 @@ répertoire</button>
   // changé, ça veut dire qu'une nouvelle version a été publiée : on recharge
   // la page automatiquement pour que le client (et le tableau de bord admin)
   // ne restent jamais coincés sur une vieille copie en cache.
-  const APP_BUILD = "2026-10-22.325";
+  const APP_BUILD = "2026-10-22.326";
   (function setupAutoUpdateCheck() {
     const CHECK_INTERVAL_MS = 5 * 60 * 1000; // 5 minutes
     let checking = false;
@@ -14358,7 +14362,24 @@ répertoire</button>
     songs = [...songs].sort((a, b) => a.title.localeCompare(b.title, "fr"));
 
     const container = document.getElementById("jb-admin-catalog");
+    // (19 déc. 2026) une correction en cours garde ce qui est déjà écrit si la liste se redessine
+    if (adminEdit) {
+      const t = container.querySelector("[data-edit-title]"), a = container.querySelector("[data-edit-artist]");
+      if (t) adminEdit.title = t.value;
+      if (a) adminEdit.artist = a.value;
+    }
     container.innerHTML = songs.slice(0, 150).map((s) => {
+      if (adminEdit && adminEdit.id === s.id) {
+        return `
+        <div class="jb-admin-catalog-item jb-admin-editing">
+          <input type="text" data-edit-title value="${escapeHtml(adminEdit.title)}" placeholder="Titre" maxlength="200" />
+          <input type="text" data-edit-artist value="${escapeHtml(adminEdit.artist)}" placeholder="Artiste" maxlength="200" />
+          <div class="jb-admin-edit-actions">
+            <button class="jb-btn-primary" data-edit-save="${s.id}">Enregistrer</button>
+            <button class="jb-btn-ghost" data-edit-cancel>Annuler</button>
+          </div>
+        </div>`;
+      }
       const v = votes[s.id];
       const burned = isBurned(v);
       const cooling = isInCooldown(v);
@@ -14378,6 +14399,7 @@ répertoire</button>
               <div class="jb-song-title">${escapeHtml(s.title)}</div>
               <div class="jb-song-artist">${escapeHtml(s.artist || "")}${status}</div>
             </div>
+            <button class="jb-icon-btn jb-edit" data-editsong="${s.id}" title="Corriger le titre / l'artiste">✏️</button>
             <button class="jb-icon-btn jb-fire${burned ? " jb-active" : ""}" data-toggleburn="${s.id}" title="${burned ? "Réactiver cette chanson" : "Retirer cette chanson (brûlée)"}">${burned ? "♻️" : "🔥"}</button>
             <button class="jb-icon-btn jb-plus" data-addvote="${s.id}" ${plusDisabled ? "disabled" : ""} title="${plusDisabled ? "Indisponible pendant le refroidissement / brûlée" : "Ajouter au palmarès (à 0 $)"}">+</button>
             <button class="jb-icon-btn jb-del" data-delsong="${s.id}" title="Supprimer du répertoire">🗑️</button>
@@ -14396,6 +14418,21 @@ répertoire</button>
     });
     container.querySelectorAll("[data-addvote]:not([disabled])").forEach((b) => b.addEventListener("click", () => adminAddVote(b.dataset.addvote)));
     container.querySelectorAll("[data-delsong]").forEach((b) => b.addEventListener("click", () => deleteSong(b.dataset.delsong)));
+    // ✏️ : corriger le titre ou l'artiste d'une chanson
+    container.querySelectorAll("[data-editsong]").forEach((b) => b.addEventListener("click", () => {
+      const s = catalogSongs.find((x) => x.id === b.dataset.editsong);
+      if (!s) return;
+      adminEdit = { id: s.id, title: s.title || "", artist: s.artist || "" };
+      renderAdminCatalog();
+      const t = container.querySelector("[data-edit-title]");
+      if (t) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); }
+    }));
+    container.querySelectorAll("[data-edit-cancel]").forEach((b) => b.addEventListener("click", () => { adminEdit = null; renderAdminCatalog(); }));
+    container.querySelectorAll("[data-edit-save]").forEach((b) => b.addEventListener("click", () => saveSongEdit(b.dataset.editSave)));
+    container.querySelectorAll("[data-edit-title], [data-edit-artist]").forEach((inp) => inp.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); const sv = container.querySelector("[data-edit-save]"); if (sv) sv.click(); }
+      else if (e.key === "Escape") { adminEdit = null; renderAdminCatalog(); }
+    }));
     // Onglets de style : une chanson peut appartenir à plusieurs catégories à la fois.
     container.querySelectorAll("[data-songgenre]").forEach((b) => {
       b.addEventListener("click", () => {
@@ -14403,6 +14440,39 @@ répertoire</button>
         toggleSongGenre(songId, key);
       });
     });
+  }
+
+  // Correction du titre / de l'artiste (19 déc. 2026, Hubert) : le répertoire, et aussi la partition et le
+  // palmarès de ce soir s'ils existent, pour que le nouveau nom apparaisse partout
+  var adminEdit = null; // { id, title, artist } pendant une correction (var : lu par renderAdminCatalog, qui peut tourner avant cette ligne)
+  async function saveSongEdit(songId) {
+    const container = document.getElementById("jb-admin-catalog");
+    const title = (container.querySelector("[data-edit-title]")?.value || "").trim().slice(0, 200);
+    const artist = (container.querySelector("[data-edit-artist]")?.value || "").trim().slice(0, 200);
+    if (!title) { showToast("Le titre ne peut pas être vide."); return; }
+    const song = catalogSongs.find((s) => s.id === songId);
+    if (!song) { adminEdit = null; renderAdminCatalog(); return; }
+    if (song.title === title && (song.artist || "") === artist) { adminEdit = null; renderAdminCatalog(); return; }
+    try {
+      await runTransaction(db, async (tx) => {
+        const ref = doc(db, "catalog", "all");
+        const snap = await tx.get(ref);
+        const current = snap.exists() ? (snap.data().songs || []) : [];
+        tx.set(ref, { songs: current.map((s) => (s.id === songId ? { ...s, title, artist } : s)), updatedAt: serverTimestamp() });
+      });
+      song.title = title; song.artist = artist;
+      adminEdit = null;
+      renderAdminCatalog();
+      showToast(`✏️ Corrigé : « ${title} »`);
+      if (chartCache[songId]) {
+        chartCache[songId] = { ...chartCache[songId], title, artist };
+        setDoc(doc(db, "charts", songId), { title, artist }, { merge: true }).catch((e) => console.warn("chart rename", e && e.code));
+      }
+      if (votes[songId]) updateDoc(doc(db, "votes", songId), { title, artist }).catch((e) => console.warn("vote rename", e && e.code));
+    } catch (e) {
+      console.error(e);
+      showToast("Erreur — réessaie.");
+    }
   }
 
   // Ajoute ou retire une catégorie de style pour une chanson (plusieurs à la fois possibles).
