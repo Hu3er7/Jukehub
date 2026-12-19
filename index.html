@@ -1788,6 +1788,22 @@ html[data-jb-bg="matrix"] #jb-public :is(#jb-pl-search-input, #jb-chat-input) {
     mask-image: linear-gradient(to right, #000 var(--gl), transparent var(--gl), transparent var(--gr), #000 var(--gr));
   }
   #jb-admin .jb-admin-tabpanel[hidden] { display: none; }
+  /* partitions d'Ultimate Guitar sous la zone « Ajouter des chansons » (19 déc. 2026) */
+  #jb-admin .jb-ug-box { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; }
+  #jb-admin .jb-ug-box[hidden] { display: none; }
+  #jb-admin .jb-ug-head { font-size: 13px; font-weight: 700; color: #ffb84d; }
+  #jb-admin .jb-ug-head.jb-ug-err { color: #ff7a7a; }
+  #jb-admin .jb-ug-item {
+    display: grid; grid-template-columns: 1fr auto; gap: 1px 10px; align-items: baseline; width: 100%; text-align: left; cursor: pointer;
+    padding: 9px 12px; border-radius: 10px; border: 1px solid rgba(255, 184, 77, 0.45); background: rgba(20, 20, 26, 0.85); color: #e8e8ee;
+    font-family: inherit; text-transform: none; letter-spacing: 0; clip-path: none; box-shadow: none;
+  }
+  #jb-admin .jb-ug-item b { font-size: 16px; color: #7cff9b; }
+  #jb-admin .jb-ug-item span { grid-column: 1; font-size: 13px; color: #c9c9d3; }
+  #jb-admin .jb-ug-item i { grid-column: 2; grid-row: 1; font-style: normal; font-size: 12px; color: #ffd23f; white-space: nowrap; }
+  #jb-admin .jb-ug-item small { grid-column: 1 / -1; font-size: 11px; color: #6fb7ff; text-decoration: underline; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #jb-admin .jb-ug-item:disabled { opacity: 0.45; cursor: default; }
+  #jb-admin .jb-ug-item.jb-ug-busy { opacity: 1; border-color: #7cff9b; }
   #jb-admin .jb-admin-tabpanel > .jb-hint:first-child { margin-top: 0; }
   #jb-admin .jb-hint, #jb-admin .jb-empty { color: var(--text-dim); font-family: 'Share Tech Mono', monospace; }
   #jb-admin input[type="text"], #jb-admin input[type="email"], #jb-admin input[type="password"], #jb-admin textarea {
@@ -6838,6 +6854,8 @@ répertoire</button>
           <div class="jb-admin-tabpanel" data-apanel="add" role="tabpanel" hidden>
             <div class="jb-admin-panel-head" data-at="Ajouter des chansons|Add songs">Ajouter des chansons</div>
             <textarea id="jb-bulk-input" rows="3"></textarea>
+            <!-- (19 déc. 2026) partitions d'Ultimate Guitar pour la ligne écrite : un toucher = chanson ajoutée + partition importée -->
+            <div id="jb-ug-box" class="jb-ug-box" hidden></div>
             <div id="jb-bulk-genre-row" class="jb-genre-chip-row"></div>
             <button id="jb-bulk-add-btn" class="jb-btn-primary" data-at="Ajouter au répertoire|Add to repertoire">Ajouter au répertoire</button>
             <p id="jb-bulk-status" class="jb-hint"></p>
@@ -7318,7 +7336,7 @@ répertoire</button>
   // changé, ça veut dire qu'une nouvelle version a été publiée : on recharge
   // la page automatiquement pour que le client (et le tableau de bord admin)
   // ne restent jamais coincés sur une vieille copie en cache.
-  const APP_BUILD = "2026-10-22.323";
+  const APP_BUILD = "2026-10-22.324";
   (function setupAutoUpdateCheck() {
     const CHECK_INTERVAL_MS = 5 * 60 * 1000; // 5 minutes
     let checking = false;
@@ -14145,6 +14163,98 @@ répertoire</button>
   }
 
   // ---------- Ajout en masse de chansons ----------
+  // ---------- Ultimate Guitar dans « Ajouter chansons » (19 déc. 2026, Hubert) ----------
+  // Pendant qu'il écrit « Titre - Artiste », le serveur (functions/index.js : ugSearch) cherche les partitions
+  // d'accords sur Ultimate Guitar. Toucher l'une d'elles : ugTab lit la partition, la chanson est ajoutée au
+  // répertoire (si elle n'y est pas déjà) et la partition est enregistrée — plus besoin de Safari ni du raccourci.
+  (function setupUltimateGuitar() {
+    const input = document.getElementById("jb-bulk-input");
+    const box = document.getElementById("jb-ug-box");
+    const statusEl = document.getElementById("jb-bulk-status");
+    let timer = null, seq = 0, lastQ = "", current = null; // current = { line, title, artist }
+    const parseLine = (line) => {
+      const parts = line.split(/\s+-\s+|;|\|/);
+      return parts.length >= 2 ? { title: parts[0].trim(), artist: parts.slice(1).join(" - ").trim() } : { title: line.trim(), artist: "" };
+    };
+    // la ligne où se trouve le curseur (on peut en écrire plusieurs)
+    const caretLine = () => {
+      const v = input.value, pos = input.selectionStart == null ? v.length : input.selectionStart;
+      const start = v.lastIndexOf("\n", pos - 1) + 1, end = v.indexOf("\n", pos);
+      return v.slice(start, end < 0 ? v.length : end).trim();
+    };
+    const show = (html) => { box.innerHTML = html; box.hidden = !html; };
+    async function search() {
+      const line = caretLine();
+      const { title, artist } = parseLine(line);
+      const q = searchKey(title + " " + artist);
+      if (title.length < 2) { lastQ = ""; current = null; show(""); return; }
+      if (q === lastQ) return;
+      lastQ = q; current = { line, title, artist };
+      const my = ++seq;
+      show(`<div class="jb-ug-head">🎸 Ultimate Guitar…</div>`);
+      try {
+        const { results = [] } = await callPayments("ugSearch", { title, artist });
+        if (my !== seq) return;
+        if (!results.length) { show(`<div class="jb-ug-head">🎸 ${escapeHtml(at("Aucune partition d'accords sur Ultimate Guitar pour", "No Ultimate Guitar chords for"))} « ${escapeHtml(title)} ».</div>`); return; }
+        show(`<div class="jb-ug-head">🎸 ${escapeHtml(at("Ultimate Guitar — touche une partition pour l'importer", "Ultimate Guitar — tap a chart to import it"))}</div>`
+          + results.map((r) => `<button type="button" class="jb-ug-item" data-ug-url="${escapeHtml(r.url)}" data-ug-title="${escapeHtml(r.title)}" data-ug-artist="${escapeHtml(r.artist)}">
+              <b>${escapeHtml(r.title)}</b><span>${escapeHtml(r.artist)}</span><i>★ ${String(r.rating).replace(".", ",")} · ${r.votes} ${escapeHtml(at("votes", "votes"))}</i><small>${escapeHtml(r.url.replace(/^https:\/\//, ""))}</small></button>`).join(""));
+      } catch (e) {
+        if (my !== seq) return;
+        lastQ = "";
+        show(`<div class="jb-ug-head jb-ug-err">🎸 ${escapeHtml(at("Ultimate Guitar ne répond pas", "Ultimate Guitar is not answering"))} (${escapeHtml((e && (e.message || e.code)) || "?")}).</div>`);
+      }
+    }
+    input.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(search, 700); });
+    input.addEventListener("click", () => { clearTimeout(timer); timer = setTimeout(search, 300); });
+    box.addEventListener("click", async (e) => {
+      const b = e.target.closest("[data-ug-url]");
+      if (!b || b.disabled || !current) return;
+      const typed = current;
+      box.querySelectorAll("[data-ug-url]").forEach((x) => { x.disabled = true; });
+      b.classList.add("jb-ug-busy");
+      statusEl.textContent = at("⏳ Import de la partition…", "⏳ Importing the chart…");
+      try {
+        const p = await callPayments("ugTab", { url: b.dataset.ugUrl });
+        // titre / artiste : ce qu'il a écrit ; l'artiste d'Ultimate Guitar s'il n'en a pas écrit
+        const title = typed.title || p.title || b.dataset.ugTitle;
+        const artist = typed.artist || p.artist || b.dataset.ugArtist || "";
+        const same = (s) => norm(s.title) === norm(title) && (norm(s.artist || "") === norm(artist) || !typed.artist);
+        let song = catalogSongs.find(same);
+        let created = false;
+        if (!song) {
+          song = { id: slugId(), title, artist, genres: [...bulkAddGenres] };
+          await runTransaction(db, async (tx) => {
+            const ref = doc(db, "catalog", "all");
+            const snap = await tx.get(ref);
+            const cur = snap.exists() ? (snap.data().songs || []) : [];
+            const dup = cur.find(same);
+            if (dup) { song = dup; return; }
+            tx.set(ref, { songs: [...cur, song], updatedAt: serverTimestamp() });
+            created = true;
+          });
+        }
+        const text = chartPendingText({ title: song.title, artist: song.artist || "", key: p.key, content: p.content });
+        const keepPrefs = chartCache[song.id] && chartCache[song.id].prefs;
+        await setDoc(doc(db, "charts", song.id), { title: song.title, artist: song.artist || "", content: text.slice(0, 60000), updatedAt: serverTimestamp(), ...(keepPrefs ? { prefs: keepPrefs } : {}) });
+        chartCache[song.id] = { title: song.title, artist: song.artist || "", content: text, ...(keepPrefs ? { prefs: keepPrefs } : {}) };
+        // la ligne est faite : on l'enlève de la zone de texte
+        const lines = input.value.split("\n");
+        const k = lines.findIndex((l) => l.trim() === typed.line);
+        if (k >= 0) { lines.splice(k, 1); input.value = lines.join("\n").replace(/^\n+/, ""); }
+        lastQ = ""; current = null; show("");
+        statusEl.textContent = created
+          ? at(`✅ « ${song.title} » ajoutée au répertoire, avec sa partition d'Ultimate Guitar.`, `✅ “${song.title}” added, with its Ultimate Guitar chart.`)
+          : at(`✅ Partition d'Ultimate Guitar importée pour « ${song.title} » (déjà au répertoire).`, `✅ Ultimate Guitar chart imported for “${song.title}”.`);
+      } catch (err) {
+        console.error(err);
+        box.querySelectorAll("[data-ug-url]").forEach((x) => { x.disabled = false; });
+        b.classList.remove("jb-ug-busy");
+        statusEl.textContent = at(`❌ Import impossible (${(err && (err.message || err.code)) || "?"}).`, `❌ Import failed (${(err && (err.message || err.code)) || "?"}).`);
+      }
+    });
+  })();
+
   document.getElementById("jb-bulk-add-btn").addEventListener("click", async () => {
     const raw = document.getElementById("jb-bulk-input").value;
     const lines = raw.split("\n").map((l) => l.trim()).filter(Boolean);

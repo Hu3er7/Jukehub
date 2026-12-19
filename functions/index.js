@@ -305,3 +305,68 @@ exports.releaseNight = onCall({ secrets: [STRIPE_SECRET_KEY] }, async (request) 
   const q = db.collection("payments").where("status", "==", "authorized");
   return settlePayments(q, "cancel");
 });
+
+// ---------- 5. Ultimate Guitar (19 déc. 2026, Hubert) ----------
+// Dans « Ajouter chansons », l'appli montre les partitions d'accords d'Ultimate Guitar pour le titre et
+// l'artiste écrits, et importe celle qu'il touche, sans passer par Safari. Le navigateur ne peut pas lire
+// ultimate-guitar.com lui-même (CORS) : ce serveur lit la page à sa place. Réservé au compte admin.
+const UG_UA = "Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";
+function ugDecode(s) {
+  return String(s).replace(/&quot;/g, "\"").replace(/&#039;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+}
+// les noms d'Ultimate Guitar gardent parfois les accents en entités HTML (« Sur Mon &Eacute;paule »)
+const UG_MARKS = { acute: "́", grave: "̀", circ: "̂", uml: "̈", cedil: "̧", tilde: "̃", ring: "̊" };
+function ugText(s) {
+  return String(s || "")
+    .replace(/&([A-Za-z])(acute|grave|circ|uml|cedil|tilde|ring);/g, (m, c, k) => (c + UG_MARKS[k]).normalize("NFC"))
+    .replace(/&#(\d+);/g, (m, n) => String.fromCharCode(Number(n)))
+    .replace(/&(?:#39|apos);/g, "'").replace(/&quot;/g, "\"").replace(/&amp;/g, "&").trim();
+}
+const ugKey = (s) => ugText(s).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+async function ugStore(url) {
+  const res = await fetch(url, { headers: { "User-Agent": UG_UA, "Accept-Language": "en-US,en;q=0.9" } });
+  if (!res.ok) throw new HttpsError("unavailable", `Ultimate Guitar a répondu ${res.status}.`);
+  const html = await res.text();
+  const m = html.match(/class="js-store"\s+data-content="([^"]+)"/);
+  if (!m) throw new HttpsError("unavailable", "Page d'Ultimate Guitar illisible.");
+  return JSON.parse(ugDecode(m[1]));
+}
+
+// { title, artist } → { results: [{ title, artist, url, rating, votes, version }] } : partitions d'accords, les mieux notées d'abord
+exports.ugSearch = onCall(async (request) => {
+  requireAdmin(request);
+  const title = String((request.data && request.data.title) || "").trim().slice(0, 120);
+  const artist = String((request.data && request.data.artist) || "").trim().slice(0, 120);
+  if (title.length < 2) return { results: [] };
+  const q = encodeURIComponent(`${title} ${artist}`.trim());
+  const store = await ugStore(`https://www.ultimate-guitar.com/search.php?search_type=title&value=${q}`);
+  const list = (store.store && store.store.page && store.store.page.data && store.store.page.data.results) || [];
+  // la recherche renvoie aussi les autres chansons de l'artiste : celles dont le titre correspond passent
+  // d'abord (titre identique, puis titre qui le contient), ensuite les mieux notées
+  const want = ugKey(title);
+  const score = (t) => { const k = ugKey(t); return k === want ? 2 : (k.includes(want) || (k.length >= 3 && want.includes(k))) ? 1 : 0; };
+  let results = list
+    .filter((r) => r && r.type === "Chords" && typeof r.tab_url === "string" && /^https:\/\/tabs\.ultimate-guitar\.com\/tab\//.test(r.tab_url))
+    .map((r) => ({ title: ugText(r.song_name), artist: ugText(r.artist_name), url: r.tab_url, rating: Math.round((Number(r.rating) || 0) * 10) / 10, votes: Number(r.votes) || 0, version: Number(r.version) || 1, match: score(r.song_name) }));
+  if (results.some((r) => r.match)) results = results.filter((r) => r.match);
+  results = results.sort((a, b) => b.match - a.match || b.votes * b.rating - a.votes * a.rating).slice(0, 6);
+  return { results };
+});
+
+// { url } → { title, artist, key, content } : le texte de la partition (accords entre [ch]…[/ch]), comme le raccourci iOS
+exports.ugTab = onCall(async (request) => {
+  requireAdmin(request);
+  const url = String((request.data && request.data.url) || "");
+  if (!/^https:\/\/tabs\.ultimate-guitar\.com\/tab\/[\w\-\/]+$/.test(url)) throw new HttpsError("invalid-argument", "Adresse Ultimate Guitar invalide.");
+  const store = await ugStore(url);
+  const d = (store.store && store.store.page && store.store.page.data) || {};
+  const t = d.tab || {};
+  const content = (d.tab_view && d.tab_view.wiki_tab && d.tab_view.wiki_tab.content) || "";
+  if (!content) throw new HttpsError("not-found", "Pas d'accords sur cette page.");
+  return {
+    title: ugText(t.song_name).slice(0, 200),
+    artist: ugText(t.artist_name).slice(0, 200),
+    key: String(t.tonality_name || (d.tab_view && d.tab_view.meta && d.tab_view.meta.tonality) || "").slice(0, 12),
+    content: content.slice(0, 60000),
+  };
+});
