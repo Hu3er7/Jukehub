@@ -7267,7 +7267,7 @@ répertoire</button>
   // changé, ça veut dire qu'une nouvelle version a été publiée : on recharge
   // la page automatiquement pour que le client (et le tableau de bord admin)
   // ne restent jamais coincés sur une vieille copie en cache.
-  const APP_BUILD = "2026-10-22.320";
+  const APP_BUILD = "2026-10-22.321";
   (function setupAutoUpdateCheck() {
     const CHECK_INTERVAL_MS = 5 * 60 * 1000; // 5 minutes
     let checking = false;
@@ -12987,6 +12987,25 @@ répertoire</button>
     }
     if (chartCurrentId === id) renderChartView();
   }
+  // partition suivante (dir = 1) ou précédente (dir = -1) dans l'ordre alphabétique des titres
+  async function chartGoNext(dir) {
+    if (!chartCurrentId) return;
+    await loadAllCharts();
+    const list = catalogSongs.filter((s) => chartCache[s.id] && chartCache[s.id].content)
+      .sort((a, b) => String(a.title || "").localeCompare(String(b.title || ""), "fr", { sensitivity: "base" }));
+    if (!list.length) return;
+    let i = list.findIndex((s) => s.id === chartCurrentId);
+    if (i < 0) {
+      // chanson sans partition : on part de sa place dans l'alphabet
+      const cur = catalogSongs.find((s) => s.id === chartCurrentId);
+      const t = String((cur && cur.title) || "");
+      i = list.findIndex((s) => String(s.title || "").localeCompare(t, "fr", { sensitivity: "base" }) > 0);
+      i = i < 0 ? list.length : i;
+      i = dir > 0 ? i - 1 : i;
+    }
+    const next = list[(i + dir + list.length) % list.length];
+    if (next) openChart(next.id);
+  }
   async function loadAllCharts() {
     if (chartAllLoaded || !db) return;
     try {
@@ -13368,6 +13387,25 @@ répertoire</button>
     });
     // le défilement s'arrête si on touche la partition
     document.getElementById("jb-chart-body").addEventListener("pointerdown", () => { if (chartScrollOn) stopChartScroll(); });
+    // (18 déc. 2026) glisser le doigt vers la gauche = partition suivante, vers la droite = précédente,
+    // dans l'ordre du menu déroulant (alphabétique), en sautant les chansons qui n'ont pas de partition
+    (function setupChartSwipe() {
+      const body = document.getElementById("jb-chart-body");
+      let sx = 0, sy = 0, st = 0, on = false;
+      body.addEventListener("touchstart", (e) => {
+        if (e.touches.length !== 1) { on = false; return; }
+        on = true; sx = e.touches[0].clientX; sy = e.touches[0].clientY; st = Date.now();
+      }, { passive: true });
+      body.addEventListener("touchend", (e) => {
+        if (!on) return;
+        on = false;
+        const t = e.changedTouches[0];
+        const dx = t.clientX - sx, dy = t.clientY - sy;
+        if (Date.now() - st > 900 || Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.8) return;
+        chartGoNext(dx < 0 ? 1 : -1);
+      }, { passive: true });
+      body.addEventListener("touchcancel", () => { on = false; }, { passive: true });
+    })();
     renderChartView();
     // aperçu local seulement : accès pour tester l'affichage sans rien écrire dans Firestore
     if (location.hostname === "localhost") window.__jbChart = { cache: chartCache, open: openChart, parse: parseChart, match: (t, n) => { const r = chartMatchSong(t, n); return r.song ? `${r.song.title} — ${r.song.artist}` : null; },
