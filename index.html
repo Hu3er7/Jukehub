@@ -7239,7 +7239,7 @@ répertoire</button>
   // changé, ça veut dire qu'une nouvelle version a été publiée : on recharge
   // la page automatiquement pour que le client (et le tableau de bord admin)
   // ne restent jamais coincés sur une vieille copie en cache.
-  const APP_BUILD = "2026-10-22.317";
+  const APP_BUILD = "2026-10-22.318";
   (function setupAutoUpdateCheck() {
     const CHECK_INTERVAL_MS = 5 * 60 * 1000; // 5 minutes
     let checking = false;
@@ -12859,20 +12859,58 @@ répertoire</button>
     out.blocks = out.blocks.filter((b, i, arr) => !(b.t === "blank" && (i === 0 || arr[i - 1].t === "blank")));
     return out;
   }
-  function chartTr(id) {
-    try { return (JSON.parse(safeStorageGet("jb_chart_tr") || "{}")[id]) || 0; } catch (e) { return 0; }
+  // (18 déc. 2026) réglages PAR PARTITION, retrouvés quand on revient sur la chanson : tonalité (tr),
+  // grosseur du texte (fs), vitesse de défilement (sp). Gardés sur l'appareil ET dans la partition
+  // (Firestore, champ « prefs ») pour suivre Hubert du PC à l'iPad ; le plus récent des deux gagne.
+  // Une chanson jamais réglée prend la grosseur et la vitesse utilisées en dernier.
+  // (lue une seule fois : le défilement demande la vitesse à chaque image)
+  let chartLocalPrefsCache = null;
+  function chartLocalPrefsMap() {
+    if (!chartLocalPrefsCache) { try { chartLocalPrefsCache = JSON.parse(safeStorageGet("jb_chart_prefs") || "{}") || {}; } catch (e) { chartLocalPrefsCache = {}; } }
+    return chartLocalPrefsCache;
   }
-  function setChartTr(id, n) {
-    let m = {};
-    try { m = JSON.parse(safeStorageGet("jb_chart_tr") || "{}"); } catch (e) { m = {}; }
-    if (n) m[id] = n; else delete m[id];
-    safeStorageSet("jb_chart_tr", JSON.stringify(m));
+  function chartPrefs(id) {
+    const local = (id && chartLocalPrefsMap()[id]) || null;
+    const remote = (id && chartCache[id] && chartCache[id].prefs) || null;
+    const best = local && remote ? ((Number(remote.at) || 0) > (Number(local.at) || 0) ? remote : local) : (local || remote || {});
+    let oldTr = 0;
+    if (best.tr === undefined) { try { oldTr = (JSON.parse(safeStorageGet("jb_chart_tr") || "{}")[id]) || 0; } catch (e) {} }
+    const num = (v, def) => (v === undefined || v === null || isNaN(Number(v)) ? def : Number(v));
+    return {
+      tr: num(best.tr, oldTr),
+      fs: Math.min(40, Math.max(12, num(best.fs, Number(safeStorageGet("jb_chart_fs")) || 20))),
+      sp: Math.min(10, Math.max(1, num(best.sp, Number(safeStorageGet("jb_chart_speed")) || 3))),
+    };
   }
+  const chartPrefsTimers = {};
+  function setChartPref(id, key, val) {
+    if (!id) return;
+    const next = { ...chartPrefs(id), [key]: val, at: Date.now() };
+    const m = chartLocalPrefsMap(); m[id] = next;
+    safeStorageSet("jb_chart_prefs", JSON.stringify(m));
+    if (key === "fs") safeStorageSet("jb_chart_fs", String(val));
+    if (key === "sp") safeStorageSet("jb_chart_speed", String(val));
+    const ch = chartCache[id];
+    if (ch && ch.content && db && isAdmin) {
+      ch.prefs = next;
+      // une seule écriture après une série de touches (+ + + …)
+      clearTimeout(chartPrefsTimers[id]);
+      chartPrefsTimers[id] = setTimeout(() => {
+        setDoc(doc(db, "charts", id), { prefs: chartCache[id] && chartCache[id].prefs ? chartCache[id].prefs : next }, { merge: true })
+          .catch((e) => console.warn("chart prefs", e && e.code));
+      }, 1500);
+    }
+  }
+  function chartTr(id) { return chartPrefs(id).tr; }
+  function setChartTr(id, n) { setChartPref(id, "tr", n || 0); }
   function renderChartView() {
     const view = document.getElementById("jb-chart-view");
     if (!view) return;
-    view.style.setProperty("--cfs", `${Number(safeStorageGet("jb_chart_fs")) || 20}px`);
     const id = chartCurrentId;
+    const prefs = chartPrefs(id);
+    view.style.setProperty("--cfs", `${prefs.fs}px`);
+    const spEl = document.getElementById("jb-chart-speed");
+    if (spEl) spEl.textContent = String(prefs.sp);
     const song = id ? (catalogSongs.find((s) => s.id === id) || (votes[id] ? { id, title: votes[id].title, artist: votes[id].artist } : null)) : null;
     const ch = id ? chartCache[id] : null;
     document.getElementById("jb-chart-tr").textContent = id ? String(chartTr(id)) : "0";
@@ -13010,7 +13048,7 @@ répertoire</button>
       `Chart received: “${p.title} — ${p.artist}”. No matching song: search for it above and the chart will open ready to save.`));
   }
   // défilement automatique (vitesse 1 à 10)
-  function chartSpeed() { return Math.min(10, Math.max(1, Number(safeStorageGet("jb_chart_speed")) || 3)); }
+  function chartSpeed() { return chartPrefs(chartCurrentId).sp; }
   function stopChartScroll() {
     chartScrollOn = false; cancelAnimationFrame(chartScrollRaf);
     const b = document.getElementById("jb-chart-play"); if (b) { b.textContent = "▶"; b.classList.remove("jb-on"); }
@@ -13204,9 +13242,21 @@ répertoire</button>
       if (!b) return;
       const a = b.dataset.ct;
       if (a === "tr-" || a === "tr+") { if (!chartCurrentId) return; setChartTr(chartCurrentId, ((chartTr(chartCurrentId) + (a === "tr+" ? 1 : -1) + 18) % 12) - 6 || 0); renderChartView(); }
-      else if (a === "fs-" || a === "fs+") { const fs = Math.min(40, Math.max(12, (Number(safeStorageGet("jb_chart_fs")) || 20) + (a === "fs+" ? 2 : -2))); safeStorageSet("jb_chart_fs", String(fs)); renderChartView(); }
+      else if (a === "fs-" || a === "fs+") {
+        const fs = Math.min(40, Math.max(12, chartPrefs(chartCurrentId).fs + (a === "fs+" ? 2 : -2)));
+        if (chartCurrentId) setChartPref(chartCurrentId, "fs", fs); else safeStorageSet("jb_chart_fs", String(fs));
+        // garde la même ligne à l'écran quand le texte grossit ou rapetisse
+        const body = document.getElementById("jb-chart-body");
+        const ratio = body && body.scrollHeight ? body.scrollTop / body.scrollHeight : 0;
+        renderChartView();
+        if (body) body.scrollTop = ratio * body.scrollHeight;
+      }
       else if (a === "scroll") { chartScrollOn ? stopChartScroll() : startChartScroll(); }
-      else if (a === "sp-" || a === "sp+") { const s = Math.min(10, Math.max(1, chartSpeed() + (a === "sp+" ? 1 : -1))); safeStorageSet("jb_chart_speed", String(s)); document.getElementById("jb-chart-speed").textContent = String(s); }
+      else if (a === "sp-" || a === "sp+") {
+        const s = Math.min(10, Math.max(1, chartSpeed() + (a === "sp+" ? 1 : -1)));
+        if (chartCurrentId) setChartPref(chartCurrentId, "sp", s); else safeStorageSet("jb_chart_speed", String(s));
+        document.getElementById("jb-chart-speed").textContent = String(s);
+      }
       else if (a === "edit") {
         if (!chartCurrentId) { chartStatus(at("Choisis d'abord une chanson.", "Pick a song first.")); return; }
         stopChartScroll();
@@ -13235,8 +13285,10 @@ répertoire</button>
       const song = catalogSongs.find((s) => s.id === id) || { title: votes[id]?.title || "", artist: votes[id]?.artist || "" };
       try {
         if (text.trim()) {
-          await setDoc(doc(db, "charts", id), { title: song.title, artist: song.artist || "", content: text.slice(0, 60000), updatedAt: serverTimestamp() });
-          chartCache[id] = { title: song.title, artist: song.artist || "", content: text };
+          // on garde les réglages (tonalité / grosseur / vitesse) déjà faits pour cette chanson
+          const keepPrefs = chartCache[id] && chartCache[id].prefs;
+          await setDoc(doc(db, "charts", id), { title: song.title, artist: song.artist || "", content: text.slice(0, 60000), updatedAt: serverTimestamp(), ...(keepPrefs ? { prefs: keepPrefs } : {}) });
+          chartCache[id] = { title: song.title, artist: song.artist || "", content: text, ...(keepPrefs ? { prefs: keepPrefs } : {}) };
         } else {
           await deleteDoc(doc(db, "charts", id));
           chartCache[id] = null;
