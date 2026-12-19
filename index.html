@@ -2916,7 +2916,24 @@ html[data-jb-bg="matrix"] #jb-public :is(#jb-pl-search-input, #jb-chat-input) {
   @keyframes jbChartPulse { from { box-shadow: 0 0 0 0 rgba(255, 210, 63, 0); } to { box-shadow: 0 0 12px 3px rgba(255, 210, 63, 0.85); } }
   #jb-admin .jb-chart-tr { min-width: 22px; text-align: center; color: #ffd23f; font-weight: 700; font-variant-numeric: tabular-nums; }
   #jb-admin .jb-chart-sep { width: 1px; height: 22px; background: #3a3a44; margin: 0 4px; }
-  #jb-admin .jb-chart-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 18px 22px 40vh; }
+  #jb-admin .jb-chart-main { flex: 1 1 auto; min-height: 0; display: flex; }
+  #jb-admin .jb-chart-body { flex: 1 1 auto; min-width: 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 18px 22px 40vh; }
+  #jb-admin .jb-chart-body[hidden] { display: none; }
+  #jb-admin .jb-chart-body[hidden] + .jb-chart-rail { display: none; }
+  #jb-admin .jb-chart-rail {
+    flex: 0 0 86px; display: flex; flex-direction: column; gap: 8px; padding: 8px 8px; box-sizing: border-box;
+    border-left: 1px solid #2c2c34; background: #121216; touch-action: manipulation; -webkit-user-select: none; user-select: none;
+  }
+  #jb-admin .jb-chart-rail button {
+    flex: 1 1 0; min-height: 60px; width: 100%; margin: 0; padding: 0; border-radius: 10px;
+    border: 1px solid rgba(255, 184, 77, 0.45) !important; background: #1e1e24 !important; color: var(--accent, #ffb84d); font-size: 30px; font-weight: 800;
+    cursor: pointer; clip-path: none; font-family: inherit; letter-spacing: 0; text-transform: none; box-shadow: none;
+  }
+  /* ▶ plus court, − et + plus grands (Hubert) */
+  #jb-admin .jb-chart-rail button[data-rail="sp-"], #jb-admin .jb-chart-rail button[data-rail="sp+"] { flex-grow: 1.4; }
+  #jb-admin .jb-chart-rail button[data-rail="scroll"] { flex-grow: 0.6; }
+  #jb-admin .jb-chart-rail button.jb-on { background: #7cff9b !important; color: #0d0d10; border-color: #7cff9b !important; }
+  #jb-admin .jb-chart-rail-speed { flex: 0 0 auto; text-align: center; font-size: 28px; font-weight: 800; color: #ffd23f; font-variant-numeric: tabular-nums; padding: 4px 0; }
   #jb-admin .jb-chart-view { --cfs: 20px; font-size: var(--cfs); line-height: 1.25; color: #7cff9b; }
   #jb-admin .jb-chart-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 14px; }
   #jb-admin .jb-chart-artist { color: #ff3b3b; font-size: 2.2em; font-weight: 800; line-height: 1.05; }
@@ -6675,8 +6692,17 @@ html[data-jb-bg="matrix"] #jb-public .jb-style-heading-row h2 { font-size: 18.4p
           <input type="file" id="jb-chart-file" multiple hidden accept=".onsong,.chordpro,.cho,.crd,.pro,.chopro,.txt,.json,text/plain,application/json" />
         </div>
       </div>
-      <div id="jb-chart-body" class="jb-chart-body">
-        <div id="jb-chart-view" class="jb-chart-view"></div>
+      <div class="jb-chart-main">
+        <div id="jb-chart-body" class="jb-chart-body">
+          <div id="jb-chart-view" class="jb-chart-view"></div>
+        </div>
+        <!-- (18 déc. 2026) défilement aussi en colonne à droite, sur toute la hauteur : plus facile à atteindre en jouant -->
+        <div class="jb-chart-rail" aria-label="Défilement">
+          <button type="button" data-rail="sp-" title="Plus lent">−</button>
+          <span id="jb-chart-speed2" class="jb-chart-rail-speed">3</span>
+          <button type="button" data-rail="sp+" title="Plus vite">+</button>
+          <button type="button" data-rail="scroll" id="jb-chart-play2" title="Défilement automatique">▶</button>
+        </div>
       </div>
       <div id="jb-chart-editor" class="jb-chart-editor" hidden>
         <textarea id="jb-chart-text" spellcheck="false" placeholder="Titre&#10;Artiste&#10;Key: D&#10;&#10;Verse 1:&#10;[D]Paroles avec [G]accords…"></textarea>
@@ -7239,7 +7265,7 @@ répertoire</button>
   // changé, ça veut dire qu'une nouvelle version a été publiée : on recharge
   // la page automatiquement pour que le client (et le tableau de bord admin)
   // ne restent jamais coincés sur une vieille copie en cache.
-  const APP_BUILD = "2026-10-22.318";
+  const APP_BUILD = "2026-10-22.319";
   (function setupAutoUpdateCheck() {
     const CHECK_INTERVAL_MS = 5 * 60 * 1000; // 5 minutes
     let checking = false;
@@ -12909,8 +12935,7 @@ répertoire</button>
     const id = chartCurrentId;
     const prefs = chartPrefs(id);
     view.style.setProperty("--cfs", `${prefs.fs}px`);
-    const spEl = document.getElementById("jb-chart-speed");
-    if (spEl) spEl.textContent = String(prefs.sp);
+    chartShowSpeed(prefs.sp);
     const song = id ? (catalogSongs.find((s) => s.id === id) || (votes[id] ? { id, title: votes[id].title, artist: votes[id].artist } : null)) : null;
     const ch = id ? chartCache[id] : null;
     document.getElementById("jb-chart-tr").textContent = id ? String(chartTr(id)) : "0";
@@ -13051,11 +13076,12 @@ répertoire</button>
   function chartSpeed() { return chartPrefs(chartCurrentId).sp; }
   function stopChartScroll() {
     chartScrollOn = false; cancelAnimationFrame(chartScrollRaf);
-    const b = document.getElementById("jb-chart-play"); if (b) { b.textContent = "▶"; b.classList.remove("jb-on"); }
+    ["jb-chart-play", "jb-chart-play2"].forEach((pid) => { const b = document.getElementById(pid); if (b) { b.textContent = "▶"; b.classList.remove("jb-on"); } });
   }
+  function chartShowSpeed(s) { ["jb-chart-speed", "jb-chart-speed2"].forEach((sid) => { const el = document.getElementById(sid); if (el) el.textContent = String(s); }); }
   function startChartScroll() {
     chartScrollOn = true; chartScrollAcc = 0; chartScrollLast = performance.now();
-    const b = document.getElementById("jb-chart-play"); b.textContent = "⏸"; b.classList.add("jb-on");
+    ["jb-chart-play", "jb-chart-play2"].forEach((pid) => { const b = document.getElementById(pid); if (b) { b.textContent = "⏸"; b.classList.add("jb-on"); } });
     const body = document.getElementById("jb-chart-body");
     const step = (now) => {
       if (!chartScrollOn) return;
@@ -13255,7 +13281,7 @@ répertoire</button>
       else if (a === "sp-" || a === "sp+") {
         const s = Math.min(10, Math.max(1, chartSpeed() + (a === "sp+" ? 1 : -1)));
         if (chartCurrentId) setChartPref(chartCurrentId, "sp", s); else safeStorageSet("jb_chart_speed", String(s));
-        document.getElementById("jb-chart-speed").textContent = String(s);
+        chartShowSpeed(s);
       }
       else if (a === "edit") {
         if (!chartCurrentId) { chartStatus(at("Choisis d'abord une chanson.", "Pick a song first.")); return; }
@@ -13268,7 +13294,14 @@ répertoire</button>
       } else if (a === "paste") chartPasteFromClipboard();
       else if (a === "import") document.getElementById("jb-chart-file").click();
     });
-    document.getElementById("jb-chart-speed").textContent = String(chartSpeed());
+    chartShowSpeed(chartSpeed());
+    // colonne de droite : mêmes actions que les boutons du haut
+    pane.querySelector(".jb-chart-rail").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-rail]");
+      if (!b) return;
+      const top = pane.querySelector(`.jb-chart-tools [data-ct="${b.dataset.rail}"]`);
+      if (top) top.click();
+    });
     document.getElementById("jb-chart-file").addEventListener("change", (e) => {
       const files = [...e.target.files];
       e.target.value = "";
